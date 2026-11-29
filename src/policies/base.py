@@ -27,3 +27,7 @@ class Policy(ABC):
     def order_qty(self, node, k: int) -> int: ...          # q(M), phase 0.3
     def allocate(self, orders: dict[int, int], cs_on_hand: int,
                  regions) -> dict[int, int]: ...           # x(M), phase 0.4
+
+    def snapshot(self, node) -> dict[str, float]:
+        """Policy state worth tracing (opt-in `stats/recorder.py`); numbers only, never mutates."""
+        return {}

@@ -116,7 +116,7 @@ def test_initial_state_from_config():
 # 7 ------------------------------------------------------------------------------------------
 def test_invalid_input():
     with pytest.raises(ValueError, match="not set"):
-        HoltWinters.from_config(DEFAULT, mu=300.0)                 # a, b, g are None by default
+        HoltWinters.from_config(replace(DEFAULT, push=replace(DEFAULT.push, g=None)), mu=300.0)
     for kw in (dict(a=0.0), dict(b=1.0), dict(g=-0.1), dict(omega=1.0), dict(season=[1.0]),
                dict(season=[1.0, 0.0]), dict(level=0.0), dict(mad=-1.0)):
         with pytest.raises(ValueError):

@@ -11,6 +11,7 @@ from ..config import Config
 from ..inputs.paths import InputPaths
 from ..policies.base import Policy
 from ..stats.collector import Collector
+from ..stats.recorder import Recorder
 from .nodes import CentralWarehouse, Warehouse
 from .phases import ARRIVAL, wait_until
 
@@ -27,6 +28,7 @@ class Network:
     W0: int                                  # all goods in the network at t = 0 (4.16)
     check: bool = True                       # run-time balance checks (4.14)–(4.16)
     orders: dict[int, int] = field(default_factory=dict)   # regional orders of the current day
+    recorder: Recorder | None = None         # opt-in daily trace, never changes the run
 
 
 def initial_state(cfg: Config, paths: InputPaths) -> tuple[list[int], int, list[tuple[int, int]]]:
@@ -55,7 +57,7 @@ def _validate(cfg: Config, policy: Policy, paths: InputPaths) -> None:
 
 
 def build_network(env: simpy.Environment, cfg: Config, policy: Policy, paths: InputPaths,
-                  check: bool = True) -> Network:
+                  check: bool = True, recorder: Recorder | None = None) -> Network:
     """Create the nodes, apply the initial state and start all processes on `env`."""
     from . import processes
 
@@ -67,7 +69,7 @@ def build_network(env: simpy.Environment, cfg: Config, policy: Policy, paths: In
         cw.in_transit += qty
     net = Network(env=env, cfg=cfg, paths=paths, policy=policy, cw=cw, regions=regions,
                   collector=Collector(cfg, cw, regions),
-                  W0=cw0 + sum(stock0) + sum(q for _, q in pipeline), check=check)
+                  W0=cw0 + sum(stock0) + sum(q for _, q in pipeline), check=check, recorder=recorder)
     if policy.review_period(cw) != cfg.R_c:
         raise ValueError(f"policy CW review period {policy.review_period(cw)} != R_c = {cfg.R_c}")
     for node in (cw, *regions):

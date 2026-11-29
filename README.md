@@ -68,13 +68,19 @@ CLI `python -m src ...`). Re-run `pip install -e .` if you add a new sub-package
 
 | Command | Does |
 |---|---|
-| `make run` | one replication of a policy (`python -m src run`) |
-| `make test` | all tests (`pytest`); the checks are specified in [tests/TEST_PLAN.md](tests/TEST_PLAN.md) |
 | `python -m src check-inputs` | input generators vs theory → `outputs/inputs_check.csv`, histograms in `figures/inputs_*.png` |
-| `make welch` | pilot runs and annual moving average → warm-up length |
-| `make tune-hw` | Holt–Winters a, b, g on the warm-up year |
-| `make experiment` | calibrate k, f to β\* = 0.95, then the 2⁴ design + ANOVA/regression |
-| `make figures` | report figures into `figures/` |
+| `make tune-hw` | Holt–Winters a, b, g on pilot replications → `outputs/tune_hw.json` |
+| `make welch` | pilot runs, annual moving average, suggested warm-up → `outputs/welch.csv`, `welch.json` |
+| `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`); the 2⁴ design (`doe`) is chapter 7 and not written |
+| `make run` | `python -m src run`: both policies on common random numbers, n replications, 95 % confidence intervals → `outputs/run_summary.csv`; θ comes from `calibration.json`, or `--k` / `--f` |
+| `make figures` | `python -m src.plots`: Welch, calibration, trajectory and DBM figures (Ukrainian) from the data files into `figures/` |
+| `make test` | all tests (`pytest`); the checks are specified in [tests/TEST_PLAN.md](tests/TEST_PLAN.md) |
+
+Order for chapter 5: `tune-hw` → `welch` → `calibrate` → `run --trace` → `figures`. Common options:
+`--reps N`, `--workers W` (replications in parallel; the numbers do not depend on W), `--T` / `--T-w`
+(shorter horizon for quick checks), `--out DIR`, `--figures DIR`; `run --policy push|pull|both --trace`
+also writes the daily state of replication 0 (`outputs/daily_state_<policy>.csv`). A policy that did
+not settle (`welch`) or could not be calibrated gives a non-zero exit code.
 
 `make` is not installed on Windows by default; run the commands from the `Makefile` directly, or
 override the interpreter: `make PY=.venv/python.exe test`.
@@ -97,7 +103,8 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   ├── paths.py             # InputPaths: all inputs drawn before the run (CRN)
 │   │   └── check.py             # sample check vs theory (tests, `check-inputs`)
 │   ├── forecast/
-│   │   └── holt_winters.py      # (4.17)–(4.21): level, trend, season, MAD
+│   │   ├── holt_winters.py      # (4.17)–(4.21): level, trend, season, MAD
+│   │   └── tune.py              # choice of a, b, g (minimum one-step MSE on pilot replications)
 │   ├── policies/
 │   │   ├── base.py              # abstract Policy
 │   │   ├── order_mean.py        # temporary "order the mean" policy (test fixture)
@@ -116,12 +123,13 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   └── recorder.py          # CSV daily_state / orders (off in mass runs)
 │   ├── run.py                   # simulate(...) -> Network, run_replication(...) -> Result
 │   ├── experiment/
+│   │   ├── policies.py          # registry push / pull, θ = k / f, `with_theta`, `make_policy`
 │   │   ├── replications.py      # n replications, multiprocessing, confidence intervals
-│   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.35)
-│   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7)
-│   │   └── welch.py             # pilot runs, annual moving average (section 5.6)
-│   ├── plots.py                 # figures 5.6–5.7, 6.x, 7.x as PNG/SVG
-│   └── cli.py                   # python -m src check-inputs|run|welch|tune-hw|calibrate|doe
+│   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.35), saved calibrations
+│   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7, not written)
+│   │   └── welch.py             # pilot runs, moving average, warm-up length (section 5.6)
+│   ├── plots.py                 # figures for chapters 5–7 as PNG (Ukrainian), `python -m src.plots`
+│   └── cli.py                   # python -m src check-inputs|tune-hw|welch|calibrate|run (doe: chapter 7)
 ├── tests/                       # = chapter 6 of the report
 │   ├── TEST_PLAN.md             # verification plan: every check, tolerance, test, status
 │   ├── test_generators.py       # means, σ, K-S for the distributions
@@ -176,6 +184,7 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | — | sales, lost sales, shipments, arrivals (Tables 4.2–4.3, priorities) | `model/processes.py`, `model/network.py` | `demand`, `order`, `allocate`, `deliver`, `build_network` | ✅ |
 | — | temporary "order the mean" policy (test fixture) | `policies/order_mean.py` | `OrderMean` | ✅ |
 | (4.17)–(4.21) | Holt–Winters, MAD, σ_w | `forecast/holt_winters.py` | `HoltWinters.update`, `.forecast`, `.sigma_w`, `.from_config`, `initial_season` | ✅ |
+| — | choice of a, b, g (section 4.4: minimum mean squared forecast error) | `forecast/tune.py` | `tune_hw`, `weekly_series`, `mean_squared_error`; `TuneParams` in `config.py` | ✅ |
 | (4.22) D̂(H) | forecast demand over H days | `forecast/holt_winters.py` | `HoltWinters.demand` (s, S themselves: `push.py`) | ✅ |
 | (4.22)–(4.23) | s, S (integers) | `policies/push.py` | `reorder_levels` | ✅ |
 | (4.24) | order quantity q = S − IP if IP < s | `policies/push.py` | `Push.order_qty` | ✅ |
@@ -187,7 +196,12 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (4.30) | "too much red / green" rule, cool-down | `policies/dbm.py` | `BufferManager.update` (called by `Pull.control_update`) | ✅ |
 | (4.31) | allocation by buffer penetration | `policies/pull.py` | `Pull.allocate` | ✅ |
 | (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
-| (4.35) | calibration β(θ) = β\* | `experiment/calibrate.py` | | ⬜ |
+| (4.35) | calibration β(θ) = β\* by bisection, CRN, n replications | `experiment/calibrate.py` | `calibrate`, `evaluate`, `bisect_smallest`, `build_paths`; `CalibrationParams` in `config.py`; `save_calibrations`, `load_calibrations`, `apply_calibrations` | ✅ |
+| — | daily trace of a run (opt-in, no effect on results) | `stats/recorder.py` | `Recorder`; `Policy.snapshot` (pull: B, zone) | ✅ |
+| — | replications, t confidence intervals, workers | `experiment/replications.py` | `run_replications`, `Sample.summary`, `summarize`, `daily_network_on_hand` | ✅ |
+| section 1.2 | warm-up length by Welch's procedure | `experiment/welch.py` | `welch`, `moving_average`, `settling_day`, `recommended_warmup`; `WelchParams` in `config.py` | ✅ |
+| — | command line | `cli.py` | `tune-hw`, `welch`, `calibrate`, `run` (`check-inputs`) | ✅ |
+| — | chapter 5 figures (Ukrainian) | `plots.py` | `plot_welch`, `plot_calibration`, `plot_run`, `plot_dbm`, `make_figures` | ✅ |
 
 ## Reproducibility
 
@@ -204,7 +218,7 @@ Implementation order (matches the weekly plan):
 1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
 2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
 3. [x] `forecast` + `push`, then `dbm` + `pull`
-4. [ ] `cli`, `welch`, `recorder`
+4. [x] `cli`, `welch`, `recorder` (+ `replications`, plots); `doe` and `scenarios` belong to chapter 7
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
@@ -212,13 +226,24 @@ step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/t
 `stats/` (collector, metrics), `policies/order_mean.py`, `run.py`, `tests/test_deterministic.py`,
 `tests/test_invariants.py`. Step 3: `forecast/holt_winters.py`, `policies/push.py`, `policies/dbm.py`,
 `policies/pull.py`, `tests/test_forecast.py`, `tests/test_push.py`, `tests/test_dbm.py`,
-`tests/test_pull.py`, `tests/test_allocation.py`.
+`tests/test_pull.py`, `tests/test_allocation.py`. Step 4 (started): `experiment/calibrate.py`,
+`tests/test_calibrate.py`, `forecast/tune.py`, `tests/test_tune.py`. Step 4 (chapter 5 tooling):
+`stats/recorder.py`, `experiment/replications.py`, `experiment/welch.py`, `experiment/policies.py`, the
+CLI commands `tune-hw`, `welch`, `calibrate`, `run`, the figures in `plots.py`, and `tests/test_recorder.py`,
+`test_replications.py`, `test_welch.py`, `test_cli.py`.
+
+Welch's procedure (`experiment/welch.py`, `WelchParams`): `n_rep = 10` pilot replications (streams 2000 …)
+of each policy at a middle parameter value (k = 0, f = 1.2; ASSUMPTION, the report does not say which θ to
+use before calibration); output series = daily on-hand stock of the whole network; centred moving average
+of width 365 days; the warm-up ends where the smoothed curve stays within ±10 % of the mean of its second
+half (10 % is above the slow noise of the 10-replication mean, which is about ±7 % for push). The result is a
+suggestion: `HorizonParams.T_w` stays 365. The reported day is the *centre* of the averaging window.
 
 Holt–Winters assumptions (the report is silent; `forecast/holt_winters.py` docstring): initial MAD_0 = 0;
 a week belongs to the month of its middle day (observed week w = days 7w+1 … 7w+7); the initial seasonal
 coefficients are the κ-scaled indices (4.3), not the raw s_m (identical at κ = 1). The recursion raises
-`ForecastError` if the level becomes non-positive ((4.19) divides by it). a, b, g stay `None` until
-`tune-hw` (step 4); `Push(cfg)` refuses to run while a, b, g or k is `None`.
+`ForecastError` if the level becomes non-positive ((4.19) divides by it). a, b, g come from the tuning
+below; `Push(cfg)` refuses to run while a, b, g or k is `None` (k is calibrated, `None` by default).
 
 Push assumptions (`policies/push.py` docstring): the weekly update runs on days d = 7, 14, … in the CONTROL
 phase, after that day's sales, so the observed week is days d−6 … d; the CW forecasts the *requested*
@@ -236,7 +261,27 @@ B_CW is in transit (T_rep,CW ≈ 117 d, mostly sea freight), so on-hand stock si
 "too much red" fires every W_CW = 118 days until B_CW ≈ 275 000 (2.4× B_0) within the first year. Result at
 f = 1…1.6: β ≈ 0.9998 and Ī ≈ 150–170 k, almost independent of f, so β\* = 0.95 has no root for f ≥ 1 and
 (4.35) cannot be solved. With zones by inventory position the CW buffer stays at B_0, but β ≈ 0.985
-(25 000 lost units) and f has little effect either. To be decided with the report author before `calibrate`.
+(25 000 lost units) and f has little effect either. To be decided with the report author.
+
+Holt–Winters tuning (`forecast/tune.py`, command `tune-hw`):
+a, b, g minimise the mean squared one-step error of the weekly regional demand (same week alignment as push)
+over the whole horizon of `TuneParams.n_rep = 5` **pilot** replications (streams 1000 …, disjoint from the
+experiment replications); log grid then L-BFGS-B, deterministic. Deviation from the report ("over the
+transition year"): one year cannot identify g, because the seasonal coefficients of year 1 are first used in
+year 2 (the error is exactly flat in g, `test_error_is_flat_in_g_within_the_first_year`). Demand paths are used
+instead of sales (policy-independent, no circularity); the CW uses the same constants. Result: a = b = 0.001
+(on the lower bound: the simulated demand is stationary around known indices, so a slow forecast wins) and
+g = 0.048, stored as the defaults of `PushParams` (a test re-runs the tuning and compares).
+
+Calibration (`experiment/calibrate.py`, command `calibrate`):
+bisection on k ∈ [−1.5, 6] (push) or f ∈ [1, 4] (pull) for β\* = 0.95, same input paths for every iteration and
+both policies, β and Ī averaged over n replications (`CalibrationParams.n_rep = 10`, a placeholder until
+chapter 6). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
+range the result has status `LOWER_BOUND` and is reported as such, never extrapolated. **Push:** with the
+tuned a, b, g, β ≈ 0.99 at k = 0, so the root of (4.35) is a *negative* safety factor, k\* ≈ −0.39 (10
+replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (ASSUMPTION,
+allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** at
+the boundary, β ≈ 0.9999 at f = 1 (zone issue above).
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

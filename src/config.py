@@ -129,9 +129,12 @@ class PushParams:
     R_r: int = 7
     R_c: int = 7
     m: int = 52
-    a: float | None = None
-    b: float | None = None
-    g: float | None = None
+    # a, b, g: result of `forecast.tune.tune_hw` with the default `TuneParams` (rounded; tests re-run the
+    # tuning). a and b sit on the lower bound of the search range: the simulated demand is stationary
+    # around known seasonal indices, so a slowly adapting forecast has the smallest error.
+    a: float | None = 0.001
+    b: float | None = 0.001
+    g: float | None = 0.048
     omega: float = 0.1
     sigma_per_mad: float = 1.25      # σ / MAD for a normal law (4.21)
     k: float | None = None
@@ -205,6 +208,83 @@ class InitialStateParams:
 
 
 @dataclass(frozen=True)
+class TuneParams:
+    """Choice of the Holt–Winters smoothing constants a, b, g, `forecast/tune.py` (`tune-hw`).
+
+    The constants minimise the one-step mean squared forecast error of the weekly regional demand over
+    the whole horizon of `n_rep` *pilot* replications (stream numbers `rep_offset` … `rep_offset + n_rep − 1`,
+    disjoint from the replications of the experiments). A single year cannot identify g: the seasonal
+    coefficients of year 1 are used for the first time in year 2.
+    """
+
+    n_rep: int = 5
+    rep_offset: int = 1000
+    bounds: tuple[float, float] = (1e-3, 0.9)      # admissible range of each of a, b, g (0 < · < 1)
+    grid_points: int = 5                           # log-spaced starting grid per parameter
+
+    def __post_init__(self) -> None:
+        if self.n_rep < 1 or self.rep_offset < 0 or self.grid_points < 2:
+            raise ValueError("tune: requires n_rep >= 1, rep_offset >= 0, grid_points >= 2")
+        if not 0.0 < self.bounds[0] < self.bounds[1] < 1.0:
+            raise ValueError("tune: requires 0 < bounds[0] < bounds[1] < 1")
+
+
+@dataclass(frozen=True)
+class CalibrationParams:
+    """Calibration of the control parameter to β* by bisection (4.35), `experiment/calibrate.py`.
+
+    n_rep is a placeholder until chapter 6 fixes the number of replications. The ranges bound the
+    bisection. f ≥ 1 as in (2.3). k may be negative (ASSUMPTION): with tuned a, b, g push already gives
+    β ≈ 0.99 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k ≈ −0.7). Below
+    k ≈ −2 the CW forecast of regional orders breaks down (`ForecastError`), hence the lower end −1.5.
+    """
+
+    n_rep: int = 10
+    tol: float = 1e-3                          # width of the final bracket, in units of θ
+    k_range: tuple[float, float] = (-1.5, 6.0)
+    f_range: tuple[float, float] = (1.0, 4.0)
+
+    def __post_init__(self) -> None:
+        if self.n_rep < 1:
+            raise ValueError("n_rep: at least one replication")
+        if self.tol <= 0:
+            raise ValueError("tol: must be positive")
+        for name in ("k_range", "f_range"):
+            lo, hi = getattr(self, name)
+            if not lo < hi:
+                raise ValueError(f"{name}: requires lo < hi")
+
+
+@dataclass(frozen=True)
+class WelchParams:
+    """Welch's procedure for the warm-up length (section 1.2, `experiment/welch.py`, `welch` command).
+
+    Pilot replications use their own stream numbers (`rep_offset` …, disjoint from tuning 1000+ and from
+    the experiments). The output series is the daily on-hand stock of the network averaged over the
+    replications, smoothed by a centred moving average of width 2·`half_window` + 1 (the default, 365 days,
+    removes the annual season). The warm-up ends where the smoothed curve stays within `tol` (relative)
+    of its long-run level, the mean of its second half. tol = 10 % is above the slow noise of the mean
+    of 10 replications (the smoothed push curve wanders by about ±7 % because of the 110-day sea lead time). The policies run at the middle values `k_mid`, `f_mid` of their ranges
+    (ASSUMPTION: the report does not say which θ to use before calibration).
+    """
+
+    n_rep: int = 10
+    rep_offset: int = 2000
+    half_window: int = 182
+    tol: float = 0.10
+    k_mid: float = 0.0
+    f_mid: float = 1.2
+
+    def __post_init__(self) -> None:
+        if self.n_rep < 1 or self.rep_offset < 0 or self.half_window < 1:
+            raise ValueError("welch: requires n_rep >= 1, rep_offset >= 0, half_window >= 1")
+        if self.tol <= 0:
+            raise ValueError("welch: tol must be positive")
+        if self.f_mid < 1.0:
+            raise ValueError("welch: f_mid >= 1")
+
+
+@dataclass(frozen=True)
 class RandomParams:
     """Random number generation (rng.py). base_seed is a free choice, fixed for reproducibility."""
 
@@ -231,6 +311,9 @@ class Config:
     pull: PullParams = field(default_factory=PullParams)
     horizon: HorizonParams = field(default_factory=HorizonParams)
     initial: InitialStateParams = field(default_factory=InitialStateParams)
+    calibration: CalibrationParams = field(default_factory=CalibrationParams)
+    tune: TuneParams = field(default_factory=TuneParams)
+    welch: WelchParams = field(default_factory=WelchParams)
     random: RandomParams = field(default_factory=RandomParams)
     check: CheckParams = field(default_factory=CheckParams)
 

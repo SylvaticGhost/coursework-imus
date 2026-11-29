@@ -193,12 +193,98 @@ Push and the temporary order-mean policy share `proportional_floor` and are both
 | 3 | β and Ī are non-decreasing in the control parameter (k or f) on common random numbers | holds (basis for bisection in (4.35)); push β only is covered by a first sanity check in `test_push.py` row 7 | ⬜ |
 | 4 | Common random numbers | both policies in one replication consume identical demand and delivery paths | ⬜ |
 
+## `tests/test_calibrate.py` — calibration (4.35) (step 4)
+
+Bisection on stub responses with known roots, then on the model with T = 730, T_w = 100, β\* = 0.99 so the
+push root is interior (tuned a, b, g from the defaults). tol = 1e-3.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Bisection, β = 1 − e^(−θ), β\* = 0.95 | θ\* ∈ [ln 20; ln 20 + tol]; β(θ\*) ≥ β\*, β(θ\* − tol) < β\*; 2 + ⌈log₂(range/tol)⌉ evaluations | `test_bisection_finds_the_root_of_a_monotone_response` | ✅ |
+| 2 | Boundaries | β(lo) ≥ β\* → `LOWER_BOUND`, θ = lo, one evaluation; β(hi) < β\* → `CalibrationError`; bad bracket / tol → `ValueError` | `test_target_met_at_lower_end_and_unreachable_target` | ✅ |
+| 3 | Step and noisy response | θ\* in the first feasible tol-interval; result feasible when β is non-monotone below the root | `test_step_response_lands_in_the_first_feasible_interval` | ✅ |
+| 4 | Push on the model | status `ROOT`, β(θ\*) ≥ β\* and β(θ\* − tol) < β\* recomputed; β, Ī are means of the per-replication `Result`s; repeat call identical; n_rep from the config | `test_push_root_on_the_model`, `test_default_replications_from_config` | ✅ |
+| 5 | Pull boundary | target below β(f = 1) → `LOWER_BOUND`, f = 1 | `test_pull_boundary_is_reported` | ✅ |
+| 6 | CRN | the same `paths` for all θ and both policies are not modified; equal to a fresh `build_paths` | `test_common_random_numbers_across_theta_and_policies` | ✅ |
+| 7 | Validation | unknown policy, lo ≥ hi, n_rep < 1, empty paths, a = `None` → `ValueError`; bad `CalibrationParams` | `test_validation` | ✅ |
+| 8 | Push at the default β\* = 0.95 | status `ROOT` with k\* in (−1.5; 0): the target needs a negative safety factor (tuned a, b, g; T = 1095, 3 replications); β(k\*) ≥ β\*, one tol below < β\* | `test_push_reaches_the_target_at_a_negative_safety_factor` | ✅ |
+| 9 | Saved calibrations | JSON round trip (push root and pull boundary); `apply_calibrations` sets only k / f; a file with the wrong parameter name → `ValueError` | `test_saved_calibration_round_trip_and_apply` | ✅ |
+
+Note: pull ends at the boundary f = 1 with the default β\* (README, Pull assumptions); no test depends on it
+except row 5, which builds its own target.
+
+## `tests/test_tune.py` — Holt–Winters constants (step 4)
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Weekly series | shape (n_rep·N, 312); week w = days 7w+1 … 7w+7 of the pilot streams (rep_offset 1000 …), μ_i attached; differs from the experiment replication | `test_weekly_series_alignment_and_pilot_streams` | ✅ |
+| 2 | Criterion by hand | one week, ŷ = 7·300·0.88 = 1848, y = 2000 / 1700 → MSE = (152² + 148²)/2; a series equal to the initial forecast has MSE 0 | `test_mean_squared_error_by_hand` | ✅ |
+| 3 | g is not identifiable in one year | MSE over 52 weeks is identical for g = 0.01, 0.2, 0.9; over the whole horizon it is not | `test_error_is_flat_in_g_within_the_first_year` | ✅ |
+| 4 | Optimiser | within bounds, MSE equals the criterion at the result, no worse than five reference points ((0.2, 0.05, 0.1), …, both corners), deterministic | `test_tuning_is_no_worse_than_reference_points` | ✅ |
+| 5 | Stored defaults | `PushParams` a = b = 0.001, g = 0.048 equal the tuning result (a, b on the lower bound) | `test_defaults_are_the_tuning_result` | ✅ |
+| 6 | Validation | bad `TuneParams` → `ValueError` | `test_parameter_validation` | ✅ |
+
+Notes: the tuning window (pilot replications, whole horizon) deviates from the report's "transition year";
+see README, Holt–Winters tuning.
+
+## `tests/test_recorder.py` — daily trace (step 4)
+
+T = 730, T_w = 100, push k = 0, pull f = 1.2, replication 0 (1 for row 3).
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Opt-in | `Result` with and without a recorder is identical (both policies) | `test_recorder_does_not_change_the_run` | ✅ |
+| 2 | Agreement with the criteria | mean of the network on-hand over d ≥ T_w = Ī (4.33), of in-transit = Ī_tr (4.34), Σ lost, Σ sales / demand = β (4.32), CW orders | `test_series_agree_with_the_criteria` | ✅ |
+| 3 | Demand split | daily sales + lost = input demand for every region and day; day-0 sales = min(D, I₀,i); stocks ≥ 0 | `test_daily_sales_and_losses_split_the_input_demand` | ✅ |
+| 4 | Pull snapshot | day-0 buffers B_CW = 139 128, B_region0 = 1143 (f = 1.2), B ≥ B_min, zone codes ∈ {0, 1, 2}, no NaN; push traces nothing extra | `test_pull_snapshot_traces_the_buffers` | ✅ |
+| 5 | CSV | `daily_state` round trip: T rows, columns equal the arrays | `test_csv_round_trip` | ✅ |
+
+## `tests/test_replications.py` — replications and intervals (step 4)
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Interval by hand | values 1 … 4: mean 2.5, sd √(5/3), half-width t₀.₉₇₅,₃·sd/2; n = 1 gives NaN; empty input → `ValueError` | `test_summary_by_hand` | ✅ |
+| 2 | Workers | `workers = 2` gives results identical to `workers = 1` (both policies) | `test_parallel_run_equals_serial_run` | ✅ |
+| 3 | Streams and CRN | replication numbers select the streams (`rep_offset`); both policies see the same demand on the same replication | `test_replication_numbers_select_the_streams`, `test_policies_see_the_same_demand_on_the_same_replication` | ✅ |
+| 4 | `Sample.summary` | field name or function of a `Result` | `test_sample_summary_uses_result_fields_and_functions` | ✅ |
+| 5 | Daily series | shape (n, T), equals the recorder series, workers do not matter | `test_daily_series_shape_and_workers` | ✅ |
+| 6 | Validation | n < 1, offset < 0, workers < 1, unknown policy, θ not set → `ValueError` | `test_validation` | ✅ |
+
+## `tests/test_welch.py` — warm-up length (step 4)
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Moving average | y = 1 … 7: h = 1 → 1 … 6, h = 2 → 1 … 5 (shrinking window at the start); length n − h; bad h → `ValueError` | `test_moving_average_by_hand` | ✅ |
+| 2 | Settling day | 100 + 200·e^(−i/30), tol 5 % → day 111, level 100; flat series → day 0; linear trend → `NOT_SETTLED` | `test_settling_day_on_synthetic_series` | ✅ |
+| 3 | Suggestion | longest settling day rounded up to whole weeks (15 → 21); `None` if one policy did not settle | `test_recommended_warmup_rounds_up_to_weeks` | ✅ |
+| 4 | On the model | shapes (T, T − h), θ = k_mid / f_mid, status consistent with `settle_day`, workers do not change the numbers | `test_welch_on_the_model` | ✅ |
+| 5 | Own streams | other `rep_offset` gives another series | `test_welch_uses_its_own_pilot_streams` | ✅ |
+| 6 | Validation | bad `WelchParams` → `ValueError` | `test_parameter_validation` | ✅ |
+
+## `tests/test_cli.py` — commands and figures (step 4)
+
+One chain (`tune-hw`, `welch`, `calibrate --policy push`, `run --f 1.2 --trace`) on T = 730, T_w = 100, 2 replications.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | `tune-hw` | `tune_hw.json` with a, b, g in (0, 1) | `test_tune_hw_writes_the_constants` | ✅ |
+| 2 | `welch` | `welch.csv` (T rows, smoothed column ends in NaN), `welch.json`, configured T_w unchanged, exit code 1 iff no suggestion | `test_welch_files` | ✅ |
+| 3 | `calibrate` and `run` | calibration files; Ukrainian headers in the report tables; `run` takes θ from `calibration.json` for push and from `--f` for pull | `test_calibrate_files_and_run_uses_the_saved_theta` | ✅ |
+| 4 | Intervals in the summary | β mean in (0.5; 1], half-width ≥ 0, n = 2, per-region rows | `test_run_reports_confidence_intervals` | ✅ |
+| 5 | Trace and figures | `daily_state_*.csv`, `make_figures` writes `welch.png`, `calibration_push.png`, `run_trajectories.png`, `dbm_buffers.png` | `test_trace_files_and_figures` | ✅ |
+| 6 | Errors | missing θ → exit code 2 with a hint, no output file; T_w ≥ T → `ValueError`; unknown policy rejected | `test_run_without_a_parameter_fails_clearly`, `test_invalid_horizon_is_rejected` | ✅ |
+| 7 | Plot functions | the four figure functions write non-empty PNGs from synthetic data | `test_figures_from_synthetic_data` | ✅ |
+
+Notes: figure content (labels, colours) is not asserted, only that the files are produced; check them by eye.
+With zones by on-hand stock pull needs ≈ 390 days to settle (the CW buffer ratchet, README); see `outputs/welch.json`.
+
 ## Suggested additions (not in the original plan; need approval before writing)
 
 | Module | Proposed check |
 |---|---|
 | `policies/dbm.py` | done: see `tests/test_dbm.py` above |
-| `experiment/calibrate.py` | bisection (4.35) returns θ\* with β(θ\*) ≥ β\* on a stub monotone response |
+| `experiment/calibrate.py` | done: see `tests/test_calibrate.py` above |
+| `stats/recorder.py`, `experiment/replications.py`, `experiment/welch.py`, `cli.py`, `plots.py` | done: see the step 4 sections above |
 
 ## Mapping to the report
 

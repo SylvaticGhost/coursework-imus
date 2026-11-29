@@ -7,7 +7,7 @@ PY ?= python
 install:
 	$(PY) -m pip install -e ".[dev]"
 
-run:          ## one replication of both policies, prints beta and mean inventory
+run:          ## replications of both policies (CRN), prints beta and mean inventory with 95 % CI
 	$(PY) -m src run
 
 test:         ## unit, deterministic, invariant and limit tests (report chapter 6)
@@ -16,12 +16,11 @@ test:         ## unit, deterministic, invariant and limit tests (report chapter 
 welch:        ## pilot runs + Welch moving average -> warm-up length (report section 5.6)
 	$(PY) -m src welch
 
-tune-hw:      ## Holt-Winters smoothing parameters a, b, g on the warm-up year
+tune-hw:      ## Holt-Winters smoothing parameters a, b, g on pilot replications
 	$(PY) -m src tune-hw
 
-experiment:   ## calibrate k and f to beta* = 0.95, then the 2^4 factorial design (chapter 7)
+experiment:   ## calibrate k and f to beta* = 0.95 (the 2^4 factorial design `doe` comes with chapter 7)
 	$(PY) -m src calibrate
-	$(PY) -m src doe
 
 figures:      ## PNG/SVG figures for the report -> figures/
 	$(PY) -m src.plots

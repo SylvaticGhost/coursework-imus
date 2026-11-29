@@ -77,3 +77,5 @@ def record(net):
         if net.check:
             check_daily(net)
         net.collector.record(d)
+        if net.recorder is not None:
+            net.recorder.record(net, d)

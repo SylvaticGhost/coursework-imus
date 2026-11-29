@@ -58,3 +58,154 @@ def plot_input_checks(rows, outdir: Path, bins: int) -> list[Path]:
         plt.close(fig)
         paths.append(path)
     return paths
+
+
+# -- chapter 5: warm-up, calibration, trajectories ------------------------------------------------
+POLICY_LABEL = {"push": "Push (R, s, S)", "pull": "Pull (TOC/DBM)"}
+POLICY_COLOR = {"push": HIST_COLOR, "pull": THEORY_COLOR}
+TALL_SIZE = (6.0, 5.4)
+
+
+def _finish(fig, axes, path: Path) -> Path:
+    for ax in np.atleast_1d(axes):
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def plot_welch(series: dict[str, tuple[np.ndarray, np.ndarray]], settle: dict[str, int | None],
+               outdir: Path, T_w: int, half_window: int) -> list[Path]:
+    """Welch's procedure: daily mean over replications and its moving average, one panel per policy.
+
+    `series[policy] = (mean over replications, moving average)`; `settle[policy]` is the warm-up day.
+    """
+    names = list(series)
+    fig, axes = plt.subplots(len(names), 1, figsize=(6.0, 2.9 * len(names)), sharex=True, squeeze=False)
+    axes = axes[:, 0]
+    for ax, name in zip(axes, names):
+        mean, smoothed = series[name]
+        color = POLICY_COLOR.get(name, HIST_COLOR)
+        ax.plot(np.arange(len(mean)), mean, color=color, alpha=0.45, linewidth=0.8, label="середнє за реплікаціями")
+        ax.plot(np.arange(len(smoothed)), smoothed, color="black", linewidth=1.6,
+                label=f"ковзне середнє (вікно {2 * half_window + 1} діб)")
+        ax.axvline(T_w, color="grey", linestyle=":", label=f"T_w = {T_w}")
+        if settle.get(name) is not None:
+            ax.axvline(settle[name], color="black", linestyle="--", label=f"вихід на режим: доба {settle[name]}")
+        ax.set_title(POLICY_LABEL.get(name, name), fontsize=10)
+        ax.set_ylabel("запас у наявності, од.")
+        ax.legend(frameon=False, fontsize=8)
+    axes[-1].set_xlabel("доба")
+    return [_finish(fig, axes, outdir / "welch.png")]
+
+
+def plot_calibration(trace: dict[str, list[tuple[float, float, float]]], target: float,
+                     outdir: Path) -> list[Path]:
+    """Bisection trace β(θ) and Ī(θ) per policy; `trace[policy]` is a list of (θ, β, Ī) in step order."""
+    paths = []
+    for name, rows in trace.items():
+        theta, beta, inv = (np.array(c, dtype=float) for c in zip(*rows))
+        order = np.argsort(theta)
+        fig, axes = plt.subplots(2, 1, figsize=TALL_SIZE, sharex=True)
+        color = POLICY_COLOR.get(name, HIST_COLOR)
+        axes[0].plot(theta[order], beta[order], "o-", color=color, markersize=3, linewidth=0.8)
+        axes[0].axhline(target, color="grey", linestyle="--", label=f"β* = {target:g}")
+        axes[0].set_ylabel("β, рівень доступності")
+        axes[0].legend(frameon=False)
+        axes[0].set_title(f"Калібрування: {POLICY_LABEL.get(name, name)}", fontsize=10)
+        axes[1].plot(theta[order], inv[order], "o-", color=color, markersize=3, linewidth=0.8)
+        axes[1].set_ylabel("Ī, запас у наявності, од.")
+        axes[1].set_xlabel("k" if name == "push" else "f")
+        paths.append(_finish(fig, axes, outdir / f"calibration_{name}.png"))
+    return paths
+
+
+def plot_run(daily: dict[str, dict[str, np.ndarray]], T_w: int, outdir: Path) -> list[Path]:
+    """Network on-hand and in-transit stock per day, one replication, policies on common inputs."""
+    fig, axes = plt.subplots(2, 1, figsize=TALL_SIZE, sharex=True)
+    for name, cols in daily.items():
+        color = POLICY_COLOR.get(name, HIST_COLOR)
+        on_hand = cols["on_hand_cw"] + sum(v for k, v in cols.items() if k.startswith("on_hand_r"))
+        transit = cols["in_transit_cw"] + sum(v for k, v in cols.items() if k.startswith("in_transit_r"))
+        axes[0].plot(on_hand, color=color, linewidth=0.8, label=POLICY_LABEL.get(name, name))
+        axes[1].plot(transit, color=color, linewidth=0.8, label=POLICY_LABEL.get(name, name))
+    for ax in axes:
+        ax.axvline(T_w, color="grey", linestyle=":", label=f"T_w = {T_w}")
+    axes[0].set_ylabel("запас у наявності, од.")
+    axes[1].set_ylabel("запас у дорозі, од.")
+    axes[1].set_xlabel("доба")
+    axes[0].legend(frameon=False, fontsize=8)
+    return [_finish(fig, axes, outdir / "run_trajectories.png")]
+
+
+def plot_dbm(cols: dict[str, np.ndarray], outdir: Path, region: int = 0) -> list[Path]:
+    """Pull: buffer B(t) and on-hand stock of the CW and of one region (dynamic buffer management)."""
+    fig, axes = plt.subplots(2, 1, figsize=TALL_SIZE, sharex=True)
+    for ax, label, suffix in ((axes[0], "ЦС", "cw"), (axes[1], f"регіон {region + 1}", f"r{region}")):
+        ax.plot(cols[f"B_{suffix}"], color=THEORY_COLOR, linewidth=1.2, label="буфер B")
+        ax.plot(cols[f"on_hand_{suffix}"], color=HIST_COLOR, linewidth=0.8, label="запас у наявності")
+        ax.set_ylabel("од.")
+        ax.set_title(label, fontsize=10)
+        ax.legend(frameon=False, fontsize=8)
+    axes[1].set_xlabel("доба")
+    return [_finish(fig, axes, outdir / "dbm_buffers.png")]
+
+
+# -- regenerate every chapter-5 figure from the data files of `python -m src ...` -----------------
+def read_columns(path: Path) -> dict[str, np.ndarray]:
+    """CSV with a header row -> {column: float array}; empty cells become NaN."""
+    import csv
+
+    with Path(path).open(newline="", encoding="utf-8") as f:
+        reader = csv.reader(f)
+        header = next(reader)
+        data = [[float(x) if x != "" else np.nan for x in row] for row in reader]
+    return {name: np.array(col) for name, col in zip(header, zip(*data))} if data else {}
+
+
+def make_figures(outputs: Path, figures: Path, T_w: int, half_window: int, target: float) -> list[Path]:
+    """Every figure whose data file exists in `outputs`; returns the files written."""
+    import csv
+    import json
+
+    written: list[Path] = []
+    if (outputs / "welch.csv").exists():
+        cols = read_columns(outputs / "welch.csv")
+        info = json.loads((outputs / "welch.json").read_text(encoding="utf-8"))
+        names = [n for n in info["policies"]]
+        series = {n: (cols[f"mean_{n}"], cols[f"smoothed_{n}"][~np.isnan(cols[f"smoothed_{n}"])])
+                  for n in names}
+        settle = {n: info["policies"][n]["settle_day"] for n in names}
+        written += plot_welch(series, settle, figures, T_w, info["half_window"])
+    if (outputs / "calibration_trace.csv").exists():
+        trace: dict[str, list] = {}
+        with (outputs / "calibration_trace.csv").open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                trace.setdefault(row["policy"], []).append(
+                    (float(row["theta"]), float(row["beta"]), float(row["I_mean"])))
+        written += plot_calibration(trace, target, figures)
+    daily = {n: read_columns(outputs / f"daily_state_{n}.csv") for n in ("push", "pull")
+             if (outputs / f"daily_state_{n}.csv").exists()}
+    if daily:
+        written += plot_run(daily, T_w, figures)
+    if "pull" in daily and "B_cw" in daily["pull"]:
+        written += plot_dbm(daily["pull"], figures)
+    return written
+
+
+def main() -> None:
+    from .config import DEFAULT
+
+    files = make_figures(Path("outputs"), Path("figures"), DEFAULT.horizon.T_w, DEFAULT.welch.half_window,
+                         DEFAULT.horizon.beta_target)
+    print(f"{len(files)} figures in figures/" if files else "no data files in outputs/: run welch, "
+          "calibrate and run --trace first")
+    for f in files:
+        print(f"  {f}")
+
+
+if __name__ == "__main__":
+    main()

@@ -23,7 +23,9 @@ import numpy as np
 from ..config import Config
 from ..inputs.calendar import DAYS_IN_YEAR, mu_path
 from .base import Policy
-from .dbm import BufferManager
+from .dbm import BufferManager, Zone
+
+_ZONE_CODE = {Zone.GREEN: 0, Zone.YELLOW: 1, Zone.RED: 2}
 
 _ROUND_DIGITS = 9        # guards ceil() against float noise on products that are integers in exact arithmetic
 
@@ -76,6 +78,11 @@ class Pull(Policy):
     def control_update(self, node, k: int) -> None:
         """T_DBM: daily zone check and buffer adjustment (4.29)–(4.30), for the CW as well."""
         node.state["dbm"].update(node.on_hand)
+
+    def snapshot(self, node) -> dict[str, float]:
+        """Buffer size and the zone of today's on-hand stock (0 green, 1 yellow, 2 red) for the DBM figure."""
+        dbm = node.state["dbm"]
+        return {"B": dbm.B, "zone": _ZONE_CODE[dbm.zone(node.on_hand)]}
 
     def order_qty(self, node, k: int) -> int:
         """(4.28): q = max(0, B − IP)."""
