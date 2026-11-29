@@ -70,6 +70,7 @@ pip install -e ".[dev]"
 |---|---|
 | `make run` | one replication of a policy (`python -m invsim run`) |
 | `make test` | all tests (`pytest`) |
+| `python -m invsim check-inputs` | input generators vs theory → `outputs/inputs_check.csv`, histograms in `figures/inputs_*.png` |
 | `make welch` | pilot runs and annual moving average → warm-up length |
 | `make tune-hw` | Holt–Winters a, b, g on the warm-up year |
 | `make experiment` | calibrate k, f to β\* = 0.95, then the 2⁴ design + ANOVA/regression |
@@ -92,7 +93,9 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   ├── inputs/
 │   │   ├── calendar.py          # day → month, s_m(k), scaling κ (4.2)–(4.3)
 │   │   ├── demand.py            # NB via Gamma–Poisson (4.4)–(4.5)
-│   │   └── leadtime.py          # U, inverse Tri, customs mixture, L_c, L_r (4.6)–(4.11)
+│   │   ├── leadtime.py          # U, inverse Tri, customs mixture, L_c, L_r (4.6)–(4.11)
+│   │   ├── paths.py             # InputPaths: all inputs drawn before the run (CRN)
+│   │   └── check.py             # sample check vs theory (tests, `check-inputs`)
 │   ├── forecast/
 │   │   └── holt_winters.py      # (4.17)–(4.21): level, trend, season, MAD
 │   ├── policies/
@@ -117,7 +120,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7)
 │   │   └── welch.py             # pilot runs, annual moving average (section 5.6)
 │   ├── plots.py                 # figures 5.6–5.7, 6.x, 7.x as PNG/SVG
-│   └── cli.py                   # python -m invsim run|welch|tune-hw|calibrate|doe
+│   └── cli.py                   # python -m invsim check-inputs|run|welch|tune-hw|calibrate|doe
 ├── tests/                       # = chapter 6 of the report
 │   ├── test_generators.py       # means, σ, K-S for the distributions
 │   ├── test_deterministic.py    # constant demand and delivery → hand-computed trajectory
@@ -155,11 +158,16 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 |---|---|---|---|---|
 | Tables 4.1, 4.4 | input and policy parameters | `config.py` | `Config`, `DemandParams`, `LeadTimeParams`, `DeliveryParams`, `PushParams`, `PullParams`, `HorizonParams` | ✅ |
 | (4.10) | E[L_c] | `config.py` | `LeadTimeParams.mean_L_c` | ✅ |
-| (4.26) | T_rep,i, T_rep,CW | `config.py` | `Config.T_rep_region`, `Config.T_rep_cs` | ✅ |
-| (4.30) | window W_i, W_CW | `config.py` | `Config.W_region`, `Config.W_cs` | ✅ |
-| (4.2)–(4.3) | μ_i(k), scaled s_m(κ) | `inputs/calendar.py` | | ⬜ |
-| (4.4)–(4.5) | NB demand via Gamma–Poisson | `inputs/demand.py` | | ⬜ |
-| (4.6)–(4.11) | L_c, L_r, inverse Tri, customs mixture | `inputs/leadtime.py` | | ⬜ |
+| (4.26) | T_rep,i, T_rep,CW | `config.py` | `Config.T_rep_region`, `Config.T_rep_cw` | ✅ |
+| (4.30) | window W_i, W_CW | `config.py` | `Config.W_region`, `Config.W_cw` | ✅ |
+| (4.2)–(4.3) | μ_i(k), scaled s_m(κ) | `inputs/calendar.py` | `mu_path`, `scaled_indices`, `month_of_day` | ✅ |
+| (4.4)–(4.5) | NB demand via Gamma–Poisson | `inputs/demand.py` | `nb_params`, `sample_demand`, `demand_path` | ✅ |
+| (4.6) | L_c as a sum of stages (rounded up as a sum) | `inputs/leadtime.py` | `sample_Lc`, `sample_Lc_components` | ✅ |
+| (4.7)–(4.8) | inverse Tri, uniform | `inputs/leadtime.py` | `tri_inv`, `uniform` | ✅ |
+| (4.9) | customs mixture | `inputs/leadtime.py` | `customs` | ✅ |
+| (4.10) | E[L_c], σ[L_c] analytically | `inputs/leadtime.py` | `Lc_moments` (mean = `LeadTimeParams.mean_L_c`) | ✅ |
+| (4.11) | L_r,i | `inputs/leadtime.py` | `sample_Lr` | ✅ |
+| — | input trajectories for the whole horizon (CRN) | `inputs/paths.py` | `InputPaths`, `build_inputs` | ✅ |
 | (4.12)–(4.14) | inventory position, allocation constraints | `model/nodes.py` | | ⬜ |
 | (4.15)–(4.16) | balance invariants | `model/invariants.py` | | ⬜ |
 | (4.17)–(4.21) | Holt–Winters, MAD | `forecast/holt_winters.py` | | ⬜ |
@@ -183,12 +191,19 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 
 Implementation order (matches the weekly plan):
 
-1. [ ] `config` (done) → `rng` → `inputs/*` + `test_generators`
+1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
 2. [ ] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
 3. [ ] `forecast` + `push`, then `dbm` + `pull`
 4. [ ] `cli`, `welch`, `recorder`
 
-Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold.
+Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
+step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
+`cli.py` with `check-inputs`.
+
+Input design: demand and lead times are generated for the whole horizon before the SimPy run
+(`InputPaths`); the model reads L_c by the CW review number and D, L_r by the day, so push and
+pull get identical inputs even though they order at different times. The initial CW pipeline
+(`init_residual`) is a provisional assumption until section 5 fixes the initial state.
 
 ## Language
 

@@ -34,6 +34,12 @@ class Tri:
     def mean(self) -> float:
         return (self.a + self.m + self.b) / 3
 
+    @property
+    def var(self) -> float:
+        """D = (a² + m² + b² − am − ab − mb) / 18 (4.10)."""
+        a, m, b = self.a, self.m, self.b
+        return (a * a + m * m + b * b - a * m - a * b - m * b) / 18
+
 
 @dataclass(frozen=True)
 class DemandParams:
@@ -65,17 +71,19 @@ class DemandParams:
 class LeadTimeParams:
     """Replenishment lead time of the central warehouse (CW): production + sea + customs + port (days)."""
 
-    L_vyr_a: float = 60.0
-    L_vyr_b: float = 75.0
+    L_prod_a: float = 60.0
+    L_prod_b: float = 75.0
     sea_tri: Tri = Tri(28.0, 35.0, 55.0)
     cust_base_tri: Tri = Tri(1.0, 2.0, 4.0)
     p_insp: float = 0.03
     insp_tri: Tri = Tri(1.0, 6.0, 14.0)
     L_port: float = 1.0
+    # Constant added to the sea transit (factor X2, route around Africa); 0 at the base level.
+    sea_shift: float = 0.0
 
     def __post_init__(self) -> None:
-        if not self.L_vyr_a < self.L_vyr_b:
-            raise ValueError("L_vyr: requires a < b")
+        if not self.L_prod_a < self.L_prod_b:
+            raise ValueError("L_prod: requires a < b")
         if not 0.0 <= self.p_insp <= 1.0:
             raise ValueError("p_insp: probability outside [0, 1]")
 
@@ -83,8 +91,9 @@ class LeadTimeParams:
     def mean_L_c(self) -> float:
         """E[L_c]; the inspection delay is added to the regular customs clearance (gives ≈ 110.4 days)."""
         return (
-            (self.L_vyr_a + self.L_vyr_b) / 2
+            (self.L_prod_a + self.L_prod_b) / 2
             + self.sea_tri.mean
+            + self.sea_shift
             + self.cust_base_tri.mean
             + self.p_insp * self.insp_tri.mean
             + self.L_port
@@ -161,6 +170,24 @@ class HorizonParams:
 
 
 @dataclass(frozen=True)
+class RandomParams:
+    """Random number generation (rng.py). base_seed is a free choice, fixed for reproducibility."""
+
+    base_seed: int = 21
+
+
+@dataclass(frozen=True)
+class CheckParams:
+    """Sample check of the input generators (tests, `python -m invsim check-inputs`, chapter 6)."""
+
+    n_samples: int = 100_000
+    alpha: float = 1e-3          # goodness-of-fit tests pass when p > alpha
+    z_tol: float = 4.0           # |x̄ − E| < z_tol · σ / √n
+    chi2_min_expected: float = 5.0
+    hist_bins: int = 60
+
+
+@dataclass(frozen=True)
 class Config:
     demand: DemandParams = field(default_factory=DemandParams)
     leadtime: LeadTimeParams = field(default_factory=LeadTimeParams)
@@ -168,6 +195,8 @@ class Config:
     push: PushParams = field(default_factory=PushParams)
     pull: PullParams = field(default_factory=PullParams)
     horizon: HorizonParams = field(default_factory=HorizonParams)
+    random: RandomParams = field(default_factory=RandomParams)
+    check: CheckParams = field(default_factory=CheckParams)
 
     @property
     def N(self) -> int:
@@ -178,7 +207,7 @@ class Config:
         return 1 + self.delivery.mean(i)
 
     @property
-    def T_rep_cs(self) -> float:
+    def T_rep_cw(self) -> float:
         """T_rep,CW = R_c + E[L_c] (4.26), ≈ 117 days."""
         return self.push.R_c + self.leadtime.mean_L_c
 
@@ -187,9 +216,9 @@ class Config:
         return max(ceil(self.T_rep_region(i)), self.pull.W_min)
 
     @property
-    def W_cs(self) -> int:
+    def W_cw(self) -> int:
         """W_CW = ⌈T_rep,CW⌉ (4.30)."""
-        return ceil(self.T_rep_cs)
+        return ceil(self.T_rep_cw)
 
 
 DEFAULT = Config()
