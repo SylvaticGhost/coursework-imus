@@ -20,23 +20,19 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [project.scripts]
-invsim = "invsim.cli:main"
-
-# The repository directory `src/` is installed as the package `invsim`
-# (so the code is imported as `invsim.config`, run as `python -m invsim`).
-[tool.setuptools.package-dir]
-invsim = "src"
+invsim = "src.cli:main"
 
 [tool.setuptools]
 packages = [
-    "invsim",
-    "invsim.inputs",
-    "invsim.forecast",
-    "invsim.policies",
-    "invsim.model",
-    "invsim.stats",
-    "invsim.experiment",
+    "src",
+    "src.inputs",
+    "src.forecast",
+    "src.policies",
+    "src.model",
+    "src.stats",
+    "src.experiment",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

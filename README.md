@@ -1,4 +1,4 @@
-# invsim — push vs pull inventory policies in an international supply chain
+# push vs pull inventory policies in an international supply chain
 
 Discrete-event simulation (Python + SimPy) for coursework **No. 21**, *"Development of a simulation
 model: inventory management in international-trade supply chains"* (Simulation Modeling of Control
@@ -60,17 +60,17 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-`src/` is installed as the package **`invsim`** (`from invsim.config import DEFAULT`,
-`python -m invsim ...`). Re-run `pip install -e .` if you add a new sub-package (see
+`src/` is the package (`from src.config import DEFAULT` from tests; relative imports inside it;
+CLI `python -m src ...`). Re-run `pip install -e .` if you add a new sub-package (see
 `pyproject.toml`).
 
 ## Usage
 
 | Command | Does |
 |---|---|
-| `make run` | one replication of a policy (`python -m invsim run`) |
-| `make test` | all tests (`pytest`) |
-| `python -m invsim check-inputs` | input generators vs theory → `outputs/inputs_check.csv`, histograms in `figures/inputs_*.png` |
+| `make run` | one replication of a policy (`python -m src run`) |
+| `make test` | all tests (`pytest`); the checks are specified in [tests/TEST_PLAN.md](tests/TEST_PLAN.md) |
+| `python -m src check-inputs` | input generators vs theory → `outputs/inputs_check.csv`, histograms in `figures/inputs_*.png` |
 | `make welch` | pilot runs and annual moving average → warm-up length |
 | `make tune-hw` | Holt–Winters a, b, g on the warm-up year |
 | `make experiment` | calibrate k, f to β\* = 0.95, then the 2⁴ design + ANOVA/regression |
@@ -86,7 +86,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 ├── AGENTS.md                    # instructions for coding agents (CLAUDE.md points here)
 ├── Makefile                     # make run / test / welch / experiment / figures
 ├── pyproject.toml
-├── src/                         # package `invsim`
+├── src/                         # the package, imported as `src`
 │   ├── config.py                # dataclasses with Tables 4.1 and 4.4 parameters
 │   ├── scenarios.py             # factor levels X1–X4 → modified copy of config
 │   ├── rng.py                   # separate random stream per input process (CRN)
@@ -120,8 +120,9 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7)
 │   │   └── welch.py             # pilot runs, annual moving average (section 5.6)
 │   ├── plots.py                 # figures 5.6–5.7, 6.x, 7.x as PNG/SVG
-│   └── cli.py                   # python -m invsim check-inputs|run|welch|tune-hw|calibrate|doe
+│   └── cli.py                   # python -m src check-inputs|run|welch|tune-hw|calibrate|doe
 ├── tests/                       # = chapter 6 of the report
+│   ├── TEST_PLAN.md             # verification plan: every check, tolerance, test, status
 │   ├── test_generators.py       # means, σ, K-S for the distributions
 │   ├── test_deterministic.py    # constant demand and delivery → hand-computed trajectory
 │   ├── test_invariants.py       # marker balance on random runs

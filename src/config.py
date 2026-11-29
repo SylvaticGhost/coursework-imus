@@ -178,7 +178,7 @@ class RandomParams:
 
 @dataclass(frozen=True)
 class CheckParams:
-    """Sample check of the input generators (tests, `python -m invsim check-inputs`, chapter 6)."""
+    """Sample check of the input generators (tests, `python -m src check-inputs`, chapter 6)."""
 
     n_samples: int = 100_000
     alpha: float = 1e-3          # goodness-of-fit tests pass when p > alpha

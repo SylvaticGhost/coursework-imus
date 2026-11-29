@@ -1,4 +1,4 @@
-"""Command line interface: python -m invsim <command>.
+"""Command line interface: python -m src <command>.
 
 Only `check-inputs` exists so far; run, welch, tune-hw, calibrate and doe come with later steps.
 """
@@ -9,7 +9,7 @@ import argparse
 import csv
 from pathlib import Path
 
-from invsim.config import DEFAULT
+from .config import DEFAULT
 
 OUTPUTS = Path("outputs")
 FIGURES = Path("figures")
@@ -19,8 +19,8 @@ CHECK_HEADER = ("Величина", "Розподіл", "E теор.", "σ те�
 
 
 def check_inputs_cmd(args: argparse.Namespace) -> None:
-    from invsim.inputs.check import check_inputs
-    from invsim.plots import plot_input_checks
+    from .inputs.check import check_inputs
+    from .plots import plot_input_checks
 
     cfg = DEFAULT
     rows = check_inputs(cfg, rep=args.rep)
@@ -42,7 +42,7 @@ def check_inputs_cmd(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="invsim")
+    parser = argparse.ArgumentParser(prog="python -m src")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check-inputs", help="sample check of input generators -> "
                        f"{OUTPUTS}/{CHECK_CSV} and {FIGURES}/")

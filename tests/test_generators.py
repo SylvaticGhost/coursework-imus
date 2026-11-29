@@ -10,15 +10,15 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from invsim.config import DEFAULT, Tri
-from invsim.inputs.calendar import (DAYS_IN_MONTH, DAYS_IN_YEAR, month_of_day, mu_path,
+from src.config import DEFAULT, Tri
+from src.inputs.calendar import (DAYS_IN_MONTH, DAYS_IN_YEAR, month_of_day, mu_path,
                                     scaled_indices)
-from invsim.inputs.check import chi2_discrete, triang, var_within_se, within_se
-from invsim.inputs.demand import demand_path, nb_params, sample_demand
-from invsim.inputs.leadtime import (Lc_bounds, Lc_moments, customs, sample_Lc,
+from src.inputs.check import chi2_discrete, triang, var_within_se, within_se
+from src.inputs.demand import demand_path, nb_params, sample_demand
+from src.inputs.leadtime import (Lc_bounds, Lc_moments, customs, sample_Lc,
                                     sample_Lc_components, sample_Lr, tri_inv, uniform)
-from invsim.inputs.paths import build_inputs
-from invsim.rng import Streams
+from src.inputs.paths import build_inputs
+from src.rng import Streams
 
 CHK = DEFAULT.check
 N = CHK.n_samples

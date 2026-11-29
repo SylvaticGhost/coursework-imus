@@ -42,7 +42,7 @@ make test                    # == python -m pytest
 make run | welch | tune-hw | experiment | figures
 ```
 
-`src/` is installed as package `invsim`: `from invsim.config import DEFAULT`, `python -m invsim ...`.
+The code is the package `src/` at the repo root. Tests import it as `from src.config import DEFAULT`; code inside `src/` uses relative imports (`from ..config import Config`). CLI: `python -m src ...`.
 The local interpreter is the conda env in `.venv` (`.venv\python.exe` on Windows). `make` may be
 missing on Windows; call the commands from the `Makefile` directly. Shell is PowerShell/Git Bash,
 use forward-slash-safe paths.
@@ -82,6 +82,11 @@ deterministic hand-computed trajectory, balance invariants on random runs, CW-sh
 for (4.25) and (4.31), and limit cases (huge buffer → β→1, zero buffer → β→0). Write the test with
 the module it covers. Known anchors: E[L_c] ≈ 110.4 d, σ[L_c] ≈ 7.3 d, T_rep,CW ≈ 117.4 d,
 E[L_r] = 1 d (1.5 d South Florida), NB demand with E = μ_i(k), σ = 0.3·μ_i(k).
+
+**[tests/TEST_PLAN.md](tests/TEST_PLAN.md) is the detailed test specification** (every check, expected value,
+tolerance convention, test name and status). Read it before writing or changing a test, implement
+tests against it, and update its rows (status, names, tolerances) in the same change. If a test
+reveals that the document and the code disagree, record it in the plan's notes and tell the user.
 
 ## Implementation order
 

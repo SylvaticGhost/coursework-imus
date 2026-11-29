@@ -1,6 +1,6 @@
 """Sample check of the input generators against their theoretical laws (report chapter 6).
 
-Shared by tests/test_generators.py and `python -m invsim check-inputs`. Labels in the returned
+Shared by tests/test_generators.py and `python -m src check-inputs`. Labels in the returned
 table are Ukrainian because the table goes into the report.
 """
 
