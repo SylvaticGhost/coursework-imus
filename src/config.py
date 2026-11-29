@@ -1,0 +1,195 @@
+﻿"""Model parameters (Tables 4.1 and 4.4 of the coursework report, IMUS).
+
+All numeric parameters are collected here; other modules contain no magic numbers.
+Names match the notation of Section 4 (see Table 5.2).
+
+Classes are immutable (frozen). For the factorial experiment (Section 7), values
+are changed with dataclasses.replace, for example:
+
+    cfg = replace(DEFAULT, demand=replace(DEFAULT.demand, kappa=0.5))
+
+Parameters that are calibrated (k, f) or tuned on pilot runs (a, b, g) default
+to None: the tables give no values for them.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from math import ceil
+
+REGIONS: tuple[str, ...] = ("South Florida", "Atlanta", "Tampa", "Orlando")
+
+@dataclass(frozen=True)
+class Tri:
+
+    a: float
+    m: float
+    b: float
+
+    def __post_init__(self) -> None:
+        if not (self.a <= self.m <= self.b and self.a < self.b):
+            raise ValueError(f"Tri: requires a <= m <= b and a < b, got {self}")
+
+    @property
+    def mean(self) -> float:
+        return (self.a + self.m + self.b) / 3
+
+
+@dataclass(frozen=True)
+class DemandParams:
+
+    mu: tuple[float, ...] = (300.0, 298.0, 159.0, 136.0)
+
+    s_m: tuple[float, ...] = (
+        0.88, 0.83, 0.97, 0.93, 1.00, 0.96,
+        0.98, 1.05, 0.96, 1.03, 1.14, 1.27,
+    )
+    kappa: float = 1.0
+    c_cv: float = 0.3
+
+    def __post_init__(self) -> None:
+        if len(self.mu) != len(REGIONS):
+            raise ValueError(f"mu: expected {len(REGIONS)} values")
+        if len(self.s_m) != 12:
+            raise ValueError("s_m: expected 12 monthly indices")
+        if abs(sum(self.s_m) / 12 - 1.0) > 1e-6:
+            raise ValueError("s_m: the mean of the indices must equal 1")
+        if min(1 + self.kappa * (s - 1) for s in self.s_m) <= 0:
+            raise ValueError("kappa: scaled seasonality indices are not positive")
+        mu_min = min(self.mu) * min(1 + self.kappa * (s - 1) for s in self.s_m)
+        if self.c_cv**2 <= 1 / mu_min:
+            raise ValueError("c_cv: condition c² > 1/μ(k) for the negative binomial is violated")
+
+
+@dataclass(frozen=True)
+class LeadTimeParams:
+    """Replenishment lead time of the central warehouse (CW): production + sea + customs + port (days)."""
+
+    L_vyr_a: float = 60.0
+    L_vyr_b: float = 75.0
+    sea_tri: Tri = Tri(28.0, 35.0, 55.0)
+    cust_base_tri: Tri = Tri(1.0, 2.0, 4.0)
+    p_insp: float = 0.03
+    insp_tri: Tri = Tri(1.0, 6.0, 14.0)
+    L_port: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not self.L_vyr_a < self.L_vyr_b:
+            raise ValueError("L_vyr: requires a < b")
+        if not 0.0 <= self.p_insp <= 1.0:
+            raise ValueError("p_insp: probability outside [0, 1]")
+
+    @property
+    def mean_L_c(self) -> float:
+        """E[L_c]; the inspection delay is added to the regular customs clearance (gives ≈ 110.4 days)."""
+        return (
+            (self.L_vyr_a + self.L_vyr_b) / 2
+            + self.sea_tri.mean
+            + self.cust_base_tri.mean
+            + self.p_insp * self.insp_tri.mean
+            + self.L_port
+        )
+
+
+@dataclass(frozen=True)
+class DeliveryParams:
+    """Delivery from CW to region i, days. Discrete uniform time on the given support (4.11)."""
+
+    L_r: tuple[tuple[int, ...], ...] = ((1, 2), (1,), (1,), (1,))
+
+    def __post_init__(self) -> None:
+        if len(self.L_r) != len(REGIONS):
+            raise ValueError(f"L_r: expected {len(REGIONS)} regions")
+        if any(not support or min(support) < 1 for support in self.L_r):
+            raise ValueError("L_r: delivery time must be an integer >= 1 day")
+
+    def mean(self, i: int) -> float:
+        """E[L_r,i] for the region with index i (0..3)."""
+        return sum(self.L_r[i]) / len(self.L_r[i])
+
+
+@dataclass(frozen=True)
+class PushParams:
+    """Push policy (R, s, S) with Holt–Winters forecasting."""
+
+    R_r: int = 7
+    R_c: int = 7
+    m: int = 52
+    a: float | None = None
+    b: float | None = None
+    g: float | None = None
+    omega: float = 0.1
+    k: float | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("a", "b", "g"):
+            v = getattr(self, name)
+            if v is not None and not 0.0 < v < 1.0:
+                raise ValueError(f"{name}: requires 0 < {name} < 1")
+        if not 0.0 < self.omega < 1.0:
+            raise ValueError("omega: requires 0 < ω < 1")
+
+
+@dataclass(frozen=True)
+class PullParams:
+    """Pull policy (TOC / DBM)."""
+
+    f: float | None = None
+    theta_R: float = 0.5
+    k_G: int = 2
+    buffer_step: float = 1 / 3
+    W_min: int = 7
+
+    def __post_init__(self) -> None:
+        if not 0.0 < self.theta_R <= 1.0:
+            raise ValueError("theta_R: requires 0 < θ_R <= 1")
+        if self.k_G < 1:
+            raise ValueError("k_G: requires k_G >= 1")
+        if not 0.0 < self.buffer_step < 1.0:
+            raise ValueError("buffer_step: requires 0 < step < 1")
+
+
+@dataclass(frozen=True)
+class HorizonParams:
+    T: int = 2190
+    T_w: int = 365
+    beta_target: float = 0.95
+
+    def __post_init__(self) -> None:
+        if not 0 < self.T_w < self.T:
+            raise ValueError("requires 0 < T_w < T")
+
+
+@dataclass(frozen=True)
+class Config:
+    demand: DemandParams = field(default_factory=DemandParams)
+    leadtime: LeadTimeParams = field(default_factory=LeadTimeParams)
+    delivery: DeliveryParams = field(default_factory=DeliveryParams)
+    push: PushParams = field(default_factory=PushParams)
+    pull: PullParams = field(default_factory=PullParams)
+    horizon: HorizonParams = field(default_factory=HorizonParams)
+
+    @property
+    def N(self) -> int:
+        return len(self.demand.mu)
+
+    def T_rep_region(self, i: int) -> float:
+        """T_rep,i = 1 + E[L_r,i] (4.26): 2 days; 2.5 for South Florida."""
+        return 1 + self.delivery.mean(i)
+
+    @property
+    def T_rep_cs(self) -> float:
+        """T_rep,CW = R_c + E[L_c] (4.26), ≈ 117 days."""
+        return self.push.R_c + self.leadtime.mean_L_c
+
+    def W_region(self, i: int) -> int:
+        """W_i = max(⌈T_rep,i⌉, 7) (4.30)."""
+        return max(ceil(self.T_rep_region(i)), self.pull.W_min)
+
+    @property
+    def W_cs(self) -> int:
+        """W_CW = ⌈T_rep,CW⌉ (4.30)."""
+        return ceil(self.T_rep_cs)
+
+
+DEFAULT = Config()
