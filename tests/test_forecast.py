@@ -104,8 +104,8 @@ def test_initial_state_from_config():
     hw = HoltWinters.from_config(CFG, mu=300.0)
     assert hw.level == 7 * 300.0 and hw.trend == 0.0 and hw.mad == 0.0 and hw.m == 52 and hw.n == 0
     s = DEFAULT.demand.s_m
-    # week w is assigned to the month of its middle day 7w + 3: week 0 → January, week 4 (days 28–34,
-    # Feb 1 is day 31) → February, week 51 (days 357–363) → December
+    # week w is assigned to the month of its middle day 7w + 4: week 0 → January, week 4 (days 29–35,
+    # Feb 1 is day 31) → February, week 51 (days 358–364) → December
     assert (hw._season[0], hw._season[4], hw._season[51]) == (s[0], s[1], s[11])
     # at κ ≠ 1 the coefficients are the scaled indices (4.3)
     half = replace(CFG, demand=replace(CFG.demand, kappa=0.5))

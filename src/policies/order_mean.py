@@ -13,11 +13,7 @@ import numpy as np
 
 from ..config import Config
 from ..inputs.calendar import mu_path
-from .base import Policy
-
-
-def _round_half_up(x: float) -> int:
-    return int(np.floor(x + 0.5))
+from .base import Policy, proportional_floor, round_half_up as _round_half_up
 
 
 class OrderMean(Policy):
@@ -48,8 +44,5 @@ class OrderMean(Policy):
         return _round_half_up(self.scale * self._mu[node.index, k])
 
     def allocate(self, orders: dict[int, int], cs_on_hand: int, regions) -> dict[int, int]:
-        """Proportional to the orders with rounding down: x_i = ⌊q_i · min(1, stock / Σq)⌋."""
-        total = sum(orders.values())
-        if total <= cs_on_hand:
-            return dict(orders)
-        return {i: q * cs_on_hand // total for i, q in orders.items()}
+        """Proportional to the orders with rounding down (the same rule as (4.25))."""
+        return proportional_floor(orders, cs_on_hand)

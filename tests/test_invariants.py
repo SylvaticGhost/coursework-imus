@@ -2,8 +2,8 @@
 
 The model checks (4.14)–(4.16) itself while it runs (`check=True`); here the same balances are
 recomputed independently from the finished network, every allocation is re-checked against (4.14),
-and the run-time checker is shown to catch violations. Only the temporary "order the mean" policy
-exists so far; push and pull are added to POLICIES in step 3.
+and the run-time checker is shown to catch violations. Policies: the temporary "order the mean" and
+push (a, b, g fixed, k per scenario); pull is added with `policies/pull.py`.
 """
 
 from dataclasses import replace
@@ -16,6 +16,7 @@ from src.inputs.paths import build_inputs
 from src.model.invariants import InvariantError, check_daily
 from src.model.network import build_network
 from src.policies.order_mean import OrderMean
+from src.policies.push import Push
 from src.rng import Streams
 from src.run import simulate
 
@@ -32,17 +33,39 @@ SCENARIOS = {
 }
 
 
-class Recording(OrderMean):
-    """OrderMean that keeps every allocation call for an independent (4.14) check."""
+# safety factor of the push policy per scenario (order-mean ignores it)
+PUSH_K = {"cw_shortage": 1.0, "default": 1.65, "lost_sales": 0.0, "no_shortage": 1.65}
 
-    def __init__(self, cfg, scale):
-        super().__init__(cfg, scale)
-        self.calls = []
+
+class _Recording:
+    """Mixin: keep every allocation call for an independent (4.14) check."""
 
     def allocate(self, orders, cs_on_hand, regions):
         x = super().allocate(orders, cs_on_hand, regions)
+        if not hasattr(self, "calls"):
+            self.calls = []
         self.calls.append((dict(orders), cs_on_hand, dict(x)))
         return x
+
+
+class RecordingOrderMean(_Recording, OrderMean):
+    pass
+
+
+class RecordingPush(_Recording, Push):
+    pass
+
+
+# a, b, g are not tuned yet (step 4): fixed values for the tests
+PUSH_PARAMS = dict(a=0.2, b=0.05, g=0.1)
+
+
+def _make(policy, cfg, scale, k):
+    """(config, policy) for a scenario; push needs its parameters set, `scale` applies to order-mean."""
+    if policy == "order-mean":
+        return cfg, RecordingOrderMean(cfg, scale)
+    cfg = replace(cfg, push=replace(cfg.push, k=k, **PUSH_PARAMS))
+    return cfg, RecordingPush(cfg)
 
 
 def _balances(net):
@@ -59,15 +82,18 @@ def _balances(net):
             assert isinstance(v, int) and v >= 0                                  # row 4
 
 
+@pytest.mark.parametrize("policy_name", ["order-mean", "push"])
 @pytest.mark.parametrize("name", SCENARIOS)
 @pytest.mark.parametrize("rep", REPS)
-def test_balances_on_random_runs(name, rep):
+def test_balances_on_random_runs(policy_name, name, rep):
     cfg, scale, shortage = SCENARIOS[name]
-    policy = Recording(cfg, scale)
+    cfg, policy = _make(policy_name, cfg, scale, PUSH_K[name])
     net = simulate(cfg, policy, rep=rep, check=True)         # raises InvariantError on violation
     _balances(net)
+    if policy_name == "push" and name == "no_shortage":
+        shortage = None          # push orders by its own s, S: CW shortage is possible even with ample start
     n_short = 0
-    for orders, stock, x in policy.calls:                                         # (4.14)
+    for orders, stock, x in getattr(policy, "calls", []):                         # (4.14)
         assert all(isinstance(v, int) and 0 <= v <= orders[i] for i, v in x.items())
         assert sum(x.values()) <= stock
         n_short += sum(orders.values()) > stock

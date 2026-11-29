@@ -80,14 +80,17 @@ sales in the warm-up.
 
 ## `tests/test_invariants.py` — balance invariants (step 2)
 
-Four scenarios × three replications (`OrderMean`; push and pull are added in step 3): CW shortage
-(empty start, orders ×1.4), default start, lost sales (orders ×0.6), no shortage (ample CW stock).
+Four scenarios × three replications × two policies (`OrderMean`, push; pull is added with `pull.py`):
+CW shortage (empty start, orders ×1.4), default start, lost sales (orders ×0.6), no shortage (ample CW
+stock). Push uses a = 0.2, b = 0.05, g = 0.1 and k = 1.0 / 1.65 / 0 / 1.65 for the four scenarios; the
+shortage expectation for push is "≥ 1 shortage allocation" in the first three and unchecked in the
+last (push orders by its own s, S, so a CW shortage is possible even with an ample start).
 The model checks the invariants every day (`check=True`); the test recomputes them independently.
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Regional balance (4.15) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean only; push/pull in step 3) |
-| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean only) |
+| 1 | Regional balance (4.15) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean, push; pull later) |
+| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean, push) |
 | 3 | Allocation constraints (4.14) in every run | 0 ≤ x_i ≤ q_i and Σ x_i ≤ CW stock, every allocation call recorded and re-checked | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
 | 4 | Integrality and sign | all stocks are `int` and ≥ 0; non-integer / negative orders rejected | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
 | 5 | A scenario with frequent CW shortage and one with none | invariants hold in both; the shortage scenarios have ≥ 1 allocation with Σq > stock, the ample one none | `test_balances_on_random_runs` | ✅ |
@@ -118,12 +121,33 @@ Notes: row 6 depends on the assumptions listed in the README (week→month rule,
 Row 9 bounds are loose by design (seed fixed): they catch a broken recursion, not a mistuned a, b, g.
 Observed: bias ≈ 0.08 SE, mean |e|/ŷ ≈ 0.10, σ_w / sd(e) ≈ 0.95.
 
+## `tests/test_push.py` — push policy (step 3)
+
+Expected s, S are literals from an independent script (own calendar and D̂(H), no shared code), k = 2,
+a = 0.2, b = 0.05, g = 0.1 (not tuned yet). Region 1 = Atlanta (L̄ = 1, σ_L = 0), region 0 = South Florida
+(L̄ = 1.5, σ_L = 0.5), CW (L̄ = 110.38, σ_L = 7.31 from (4.10)).
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | s, S at start, MAD_0 = 0 (4.22)–(4.23) | Atlanta (2098; 3934), South Florida (2508; 4356), CW (106817; 112318) | `test_initial_levels` | 🟡 |
+| 2 | s, S with forecast error (MAD = 100 → σ_w = 125) and with k = 0 | Atlanta (2365; 4201), SF (2626; 4474), CW (106862; 112362); k = 0 gives s = D̂(L̄ + R), S − s = D̂(R) ± 1 | `test_reorder_levels_with_forecast_error` | ✅ |
+| 3 | Order quantity (4.24) | IP < s → S − IP; IP = s and IP > s → 0; IP includes goods in transit (4.12)–(4.13) | `test_order_quantity_rule` | ✅ |
+| 4 | Weekly update (event 7) | day 0 sets the baseline only; no update on days 1–6; day 7, 14: y = increment of sales; s, S recomputed | `test_weekly_update_timing_and_observation` | 🟡 |
+| 5 | CW input | the CW observes the sum of the regional q_i placed in the week, not its own orders; the accumulator is reset | `test_cw_forecasts_regional_orders` | 🟡 |
+| 6 | Parameters, review periods | a, b, g, k = `None` → `ValueError`; R_r = R_c = 7 | `test_parameters_and_review_periods` | ✅ |
+| 7 | β grows with k on common random numbers (k = 0; 1; 2; 3, one seed) | non-decreasing and β(3) > β(0) + 0.02 | `test_fill_rate_grows_with_safety_factor` | ✅ |
+
+Notes: 🟡 rows depend on the push assumptions in the README (forecast week = days d−6 … d; regional
+orders q_i as the CW's input; s and S rounded separately; L̄ = E[L_c] unrounded).
+
 ## `tests/test_allocation.py` — allocation under CW shortage
+
+Push and the temporary order-mean policy share `proportional_floor` and are both tested.
 
 | # | Checked | Expected | Status |
 |---|---|---|---|
-| 1 | Push, proportional rule (4.25) | x_i = ⌊q_i·min(1, stock/Σq)⌋; Σ x ≤ stock; leftover from rounding ≤ N − 1 units | ⬜ |
-| 2 | Push, no shortage | x_i = q_i for all regions | ⬜ |
+| 1 | Push, proportional rule (4.25) | x_i = ⌊q_i·min(1, stock/Σq)⌋ exactly (Fractions); Σ x ≤ stock; leftover from rounding ≤ N − 1 units; hand cases (12, 20, 30, 40 of 51 → 6, 10, 15, 20) | ✅ `test_proportional_rule_on_shortage` |
+| 2 | Push, no shortage | x_i = q_i for all regions (also stock = Σq); empty CW ships nothing | ✅ `test_no_shortage_fills_every_order` |
 | 3 | Pull, penetration order (4.31) | regions served in descending (B − IP)/B; each filled to its order before the next | ⬜ |
 | 4 | Pull, ties and zero stock | deterministic tie-break; x = 0 when the CW is empty | ⬜ |
 | 5 | Both rules | satisfy (4.14) on random inputs | ⬜ |
@@ -134,7 +158,7 @@ Observed: bias ≈ 0.08 SE, mean |e|/ŷ ≈ 0.10, σ_w / sd(e) ≈ 0.95.
 |---|---|---|---|
 | 1 | Very large buffer / safety factor (pull f → ∞, push k → ∞) | β → 1 | ⬜ |
 | 2 | Zero buffer / no replenishment after the initial stock | β → 0 once the initial stock is sold | ⬜ |
-| 3 | β and Ī are non-decreasing in the control parameter (k or f) on common random numbers | holds (basis for bisection in (4.35)) | ⬜ |
+| 3 | β and Ī are non-decreasing in the control parameter (k or f) on common random numbers | holds (basis for bisection in (4.35)); push β only is covered by a first sanity check in `test_push.py` row 7 | ⬜ |
 | 4 | Common random numbers | both policies in one replication consume identical demand and delivery paths | ⬜ |
 
 ## Suggested additions (not in the original plan; need approval before writing)

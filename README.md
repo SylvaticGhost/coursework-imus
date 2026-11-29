@@ -177,8 +177,10 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | — | temporary "order the mean" policy (test fixture) | `policies/order_mean.py` | `OrderMean` | ✅ |
 | (4.17)–(4.21) | Holt–Winters, MAD, σ_w | `forecast/holt_winters.py` | `HoltWinters.update`, `.forecast`, `.sigma_w`, `.from_config`, `initial_season` | ✅ |
 | (4.22) D̂(H) | forecast demand over H days | `forecast/holt_winters.py` | `HoltWinters.demand` (s, S themselves: `push.py`) | ✅ |
-| (4.22)–(4.24) | s, S, order quantity (push) | `policies/push.py` | | ⬜ |
-| (4.25) | proportional allocation | `policies/push.py` | | ⬜ |
+| (4.22)–(4.23) | s, S (integers) | `policies/push.py` | `reorder_levels` | ✅ |
+| (4.24) | order quantity q = S − IP if IP < s | `policies/push.py` | `Push.order_qty` | ✅ |
+| (4.25) | proportional allocation, rounded down | `policies/base.py`, `policies/push.py` | `proportional_floor`, `Push.allocate` | ✅ |
+| — | weekly forecast update from sales / regional orders (event 7) | `policies/push.py` | `Push.control_update` | ✅ |
 | (4.26)–(4.28) | B₀, d_max, order quantity (pull) | `policies/pull.py` | | ⬜ |
 | (4.29)–(4.30) | zones, DBM rule | `policies/dbm.py` | | ⬜ |
 | (4.31) | allocation by buffer penetration | `policies/pull.py` | | ⬜ |
@@ -206,13 +208,20 @@ Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
 `cli.py` with `check-inputs`. Step 2: `model/` (phases, nodes, processes, network, invariants),
 `stats/` (collector, metrics), `policies/order_mean.py`, `run.py`, `tests/test_deterministic.py`,
-`tests/test_invariants.py`. Step 3 (in progress): `forecast/holt_winters.py` + `tests/test_forecast.py`
-(`push.py`, `dbm.py`, `pull.py` not started).
+`tests/test_invariants.py`. Step 3 (in progress): `forecast/holt_winters.py`, `policies/push.py`,
+`tests/test_forecast.py`, `tests/test_push.py`, `tests/test_allocation.py` (push rows); `dbm.py` and
+`pull.py` are not started.
 
 Holt–Winters assumptions (the report is silent; `forecast/holt_winters.py` docstring): initial MAD_0 = 0;
-a week belongs to the month of its middle day; the initial seasonal coefficients are the κ-scaled
-indices (4.3), not the raw s_m (identical at κ = 1). The recursion raises `ForecastError` if the level
-becomes non-positive ((4.19) divides by it). a, b, g stay `None` until `tune-hw` (step 4).
+a week belongs to the month of its middle day (observed week w = days 7w+1 … 7w+7); the initial seasonal
+coefficients are the κ-scaled indices (4.3), not the raw s_m (identical at κ = 1). The recursion raises
+`ForecastError` if the level becomes non-positive ((4.19) divides by it). a, b, g stay `None` until
+`tune-hw` (step 4); `Push(cfg)` refuses to run while a, b, g or k is `None`.
+
+Push assumptions (`policies/push.py` docstring): the weekly update runs on days d = 7, 14, … in the CONTROL
+phase, after that day's sales, so the observed week is days d−6 … d; the CW forecasts the *requested*
+regional orders q_i of the week (not the shipments); s and S are rounded separately; L̄ = E[L_c] ≈ 110.4 as
+in the report although orders arrive after ⌈L_c⌉ (≈ 110.9 days on average); no clamping at 0.
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

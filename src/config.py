@@ -116,6 +116,11 @@ class DeliveryParams:
         """E[L_r,i] for the region with index i (0..3)."""
         return sum(self.L_r[i]) / len(self.L_r[i])
 
+    def sd(self, i: int) -> float:
+        """σ_L,i of the uniform delivery time of region i (0 for a constant, 0.5 for {1; 2}); used in (4.23)."""
+        m = self.mean(i)
+        return (sum((v - m) ** 2 for v in self.L_r[i]) / len(self.L_r[i])) ** 0.5
+
 
 @dataclass(frozen=True)
 class PushParams:

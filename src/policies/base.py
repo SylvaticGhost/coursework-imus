@@ -1,5 +1,23 @@
 ﻿from abc import ABC
 
+import numpy as np
+
+
+def round_half_up(x: float) -> int:
+    """Round to the nearest integer, halves up (s, S and order quantities are integers)."""
+    return int(np.floor(x + 0.5))
+
+
+def proportional_floor(orders: dict[int, int], stock: int) -> dict[int, int]:
+    """Allocation (4.25): x_i = ⌊q_i · min(1, stock / Σq)⌋ (integer arithmetic, exact).
+
+    Rounding down guarantees (4.14); the remainder (at most N − 1 units) stays at the CW.
+    """
+    total = sum(orders.values())
+    if total <= stock:
+        return dict(orders)
+    return {i: q * stock // total for i, q in orders.items()}
+
 
 class Policy(ABC):
     name: str

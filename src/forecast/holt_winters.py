@@ -4,7 +4,8 @@ The forecaster is a plain state machine: it knows nothing about the network or t
 caller (the push policy, step 3) aggregates the observed weekly volume y_t (regional sales, or
 the sum of regional orders for the CW) and calls `update(y)` once per week.
 
-Indexing. Weeks are numbered w = 0, 1, 2, … (week w covers model days 7w … 7w+6). The report's
+Indexing. Weeks are numbered w = 0, 1, 2, … (week w covers model days 7w+1 … 7w+7: the weekly
+update on day 7(w+1) runs after that day's sales, see `policies/push.py`). The report's
 level and trend ℓ_0, u_0 are the state before the first observation. The m seasonal coefficients
 are kept in a ring: slot w mod m holds c_(w−m) until week w is observed, then c_w. The one-step
 forecast ŷ_t of (4.21) is the forecast made before y_t is seen, i.e. `forecast(1)` just before
@@ -12,7 +13,7 @@ forecast ŷ_t of (4.21) is the forecast made before y_t is seen, i.e. `forecast(
 
 ASSUMPTIONS (the report is silent; see README, open questions):
   * the initial MAD is `mad` (default 0) — the report gives ℓ_0, u_0, c but no MAD_0;
-  * a week belongs to the month of its middle day (the majority of its 7 days);
+  * a week belongs to the month of its middle day, 7w+4 (the majority of its 7 days);
   * the initial seasonal coefficients are the κ-scaled indices s_m(κ) of (4.3), not the raw s_m
     of Table 1.1; they coincide at κ = 1 and keep the forecast unbiased at other κ.
 """
@@ -120,8 +121,10 @@ class HoltWinters:
 def initial_season(cfg: Config) -> np.ndarray:
     """Initial seasonal coefficients c for weeks 0..m−1 (section 4.4).
 
-    Week w gets the κ-scaled index (4.3) of the month containing its middle day 7w + 3.
+    Week w is the one observed by the (w+1)-th weekly update, i.e. days 7w + 1 … 7w + 7 (the
+    update runs after the day's sales). It gets the κ-scaled index (4.3) of the month containing
+    its middle day 7w + 4.
     """
     weeks = np.arange(cfg.push.m)
-    middle = DAYS_IN_WEEK * weeks + DAYS_IN_WEEK // 2
+    middle = DAYS_IN_WEEK * weeks + DAYS_IN_WEEK // 2 + 1
     return scaled_indices(cfg.demand.s_m, cfg.demand.kappa)[month_of_day(middle)]
