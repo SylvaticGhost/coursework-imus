@@ -16,6 +16,7 @@ from src.inputs.paths import build_inputs
 from src.model.invariants import InvariantError, check_daily
 from src.model.network import build_network
 from src.policies.order_mean import OrderMean
+from src.policies.pull import Pull
 from src.policies.push import Push
 from src.rng import Streams
 from src.run import simulate
@@ -56,14 +57,23 @@ class RecordingPush(_Recording, Push):
     pass
 
 
+class RecordingPull(_Recording, Pull):
+    pass
+
+
 # a, b, g are not tuned yet (step 4): fixed values for the tests
 PUSH_PARAMS = dict(a=0.2, b=0.05, g=0.1)
+# buffer factor f of the pull policy per scenario (order-mean and push ignore it)
+PULL_F = {"cw_shortage": 1.0, "default": 1.2, "lost_sales": 1.0, "no_shortage": 1.2}
 
 
-def _make(policy, cfg, scale, k):
-    """(config, policy) for a scenario; push needs its parameters set, `scale` applies to order-mean."""
+def _make(policy, cfg, scale, k, f=1.0):
+    """(config, policy) for a scenario; push and pull need their parameters set, `scale` applies to order-mean."""
     if policy == "order-mean":
         return cfg, RecordingOrderMean(cfg, scale)
+    if policy == "pull":
+        cfg = replace(cfg, pull=replace(cfg.pull, f=f))
+        return cfg, RecordingPull(cfg)
     cfg = replace(cfg, push=replace(cfg.push, k=k, **PUSH_PARAMS))
     return cfg, RecordingPush(cfg)
 
@@ -82,16 +92,18 @@ def _balances(net):
             assert isinstance(v, int) and v >= 0                                  # row 4
 
 
-@pytest.mark.parametrize("policy_name", ["order-mean", "push"])
+@pytest.mark.parametrize("policy_name", ["order-mean", "push", "pull"])
 @pytest.mark.parametrize("name", SCENARIOS)
 @pytest.mark.parametrize("rep", REPS)
 def test_balances_on_random_runs(policy_name, name, rep):
     cfg, scale, shortage = SCENARIOS[name]
-    cfg, policy = _make(policy_name, cfg, scale, PUSH_K[name])
+    cfg, policy = _make(policy_name, cfg, scale, PUSH_K[name], PULL_F[name])
     net = simulate(cfg, policy, rep=rep, check=True)         # raises InvariantError on violation
     _balances(net)
     if policy_name == "push" and name == "no_shortage":
         shortage = None          # push orders by its own s, S: CW shortage is possible even with ample start
+    if policy_name == "pull" and name in ("default", "no_shortage"):
+        shortage = None          # pull orders up to its own buffer: CW shortage is neither forced nor excluded
     n_short = 0
     for orders, stock, x in getattr(policy, "calls", []):                         # (4.14)
         assert all(isinstance(v, int) and 0 <= v <= orders[i] for i, v in x.items())

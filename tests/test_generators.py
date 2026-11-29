@@ -211,7 +211,7 @@ def test_crn_shared_across_policies():
     base = build_inputs(DEFAULT, Streams(SEED, 0))
     cfg = replace(DEFAULT,
                   push=replace(DEFAULT.push, k=1.5, a=0.2, b=0.1, g=0.3),
-                  pull=replace(DEFAULT.pull, f=0.7))
+                  pull=replace(DEFAULT.pull, f=1.7))
     assert base.equals(build_inputs(cfg, Streams(SEED, 0)))
     assert (base.N, base.T, base.n_reviews) == (DEFAULT.N, DEFAULT.horizon.T, len(base.Lc))
     assert base.n_reviews == -(-DEFAULT.horizon.T // DEFAULT.R_c)

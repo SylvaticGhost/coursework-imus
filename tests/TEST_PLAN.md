@@ -80,17 +80,19 @@ sales in the warm-up.
 
 ## `tests/test_invariants.py` — balance invariants (step 2)
 
-Four scenarios × three replications × two policies (`OrderMean`, push; pull is added with `pull.py`):
+Four scenarios × three replications × three policies (`OrderMean`, push, pull):
 CW shortage (empty start, orders ×1.4), default start, lost sales (orders ×0.6), no shortage (ample CW
 stock). Push uses a = 0.2, b = 0.05, g = 0.1 and k = 1.0 / 1.65 / 0 / 1.65 for the four scenarios; the
 shortage expectation for push is "≥ 1 shortage allocation" in the first three and unchecked in the
-last (push orders by its own s, S, so a CW shortage is possible even with an ample start).
+last (push orders by its own s, S, so a CW shortage is possible even with an ample start). Pull uses
+f = 1.0 / 1.2 / 1.0 / 1.2; the shortage expectation is checked only in the empty-start scenario (day 0
+orders meet an empty CW), unchecked in the others.
 The model checks the invariants every day (`check=True`); the test recomputes them independently.
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Regional balance (4.15) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean, push; pull later) |
-| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean, push) |
+| 1 | Regional balance (4.15) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean, push, pull) |
+| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean, push, pull) |
 | 3 | Allocation constraints (4.14) in every run | 0 ≤ x_i ≤ q_i and Σ x_i ≤ CW stock, every allocation call recorded and re-checked | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
 | 4 | Integrality and sign | all stocks are `int` and ≥ 0; non-integer / negative orders rejected | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
 | 5 | A scenario with frequent CW shortage and one with none | invariants hold in both; the shortage scenarios have ≥ 1 allocation with Σq > stock, the ample one none | `test_balances_on_random_runs` | ✅ |
@@ -140,17 +142,47 @@ a = 0.2, b = 0.05, g = 0.1 (not tuned yet). Region 1 = Atlanta (L̄ = 1, σ_L = 
 Notes: 🟡 rows depend on the push assumptions in the README (forecast week = days d−6 … d; regional
 orders q_i as the CW's input; s and S rounded separately; L̄ = E[L_c] unrounded).
 
+## `tests/test_dbm.py` — buffer zones and DBM rule (step 3)
+
+`BufferManager` alone, B = 300, B_min = 150, W = 7, θ_R = 0.5, k_G = 2, step 1/3.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Zone edges (4.29), exact | ρ = 1/3 yellow, ρ = 2/3 red, just below green / yellow; stock above B green; B = 301 edges | `test_zone_edges`, `test_zone_edges_exact_for_awkward_buffer` | ✅ |
+| 2 | "Too much red" (4.30) | fires on the 4th red day of 7 (3 → nothing), not earlier; the window slides; ⌈4/3·B⌉ for B = 300, 301, 302, 5, 1000 | `test_too_much_red_needs_four_red_days_of_seven`, `test_red_window_slides`, `test_increase_rounds_up` | ✅ |
+| 3 | "Too much green" | fires after exactly 2W consecutive green days; a yellow day resets the streak; ⌊2/3·B⌋ and B_min floor | `test_too_much_green_after_exactly_two_windows`, `test_non_green_day_resets_the_green_streak`, `test_decrease_rounds_down_and_respects_B_min` | ✅ |
+| 4 | Cool-down | after a change counters are cleared and B is frozen for W days; the counters keep counting meanwhile (🟡 assumption) | `test_cooldown_blocks_changes_for_W_days_and_resets_counters`, `test_cooldown_applies_after_decrease_too` | 🟡 |
+| 5 | Windows and invalid input | W_i = 7, W_CW = 118; B_0 < B_min, B_min < 1, W = 0, f < 1, bad zone edges → `ValueError` | `test_regional_and_cw_windows_from_config`, `test_invalid_arguments` | ✅ |
+
+## `tests/test_pull.py` — pull policy (step 3)
+
+Expected d_max, B_0, B_min are literals from an independent script (own calendar, exact decimals), f = 1.2.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Initial buffers (2.3), (4.26)–(4.27) | Atlanta d_max 378.46, (B_0; B_min) = (909; 757); South Florida (T_rep 2.5) 381.0, (1143; 953); CW 987.756, (139128; 115940); W from config | `test_initial_buffers` | 🟡 |
+| 2 | d_max window | flat demand; whole days plus a fractional last day; wrap over the year end; window longer than a year | `test_d_max_window`, `test_buffer_sizes_round_up` | 🟡 |
+| 3 | Order quantity (4.28) | max(0, B − IP); IP includes goods in transit; never negative | `test_order_quantity_rule` | ✅ |
+| 4 | Parameters, review periods | f = `None` → `ValueError`; regions every day, CW every R_c = 7 | `test_parameters_and_review_periods` | ✅ |
+| 5 | T_DBM every day, also for the CW | red every day: the buffer changes on day 4 (region, θ_R·W = 3.5) and on day 59 (CW, W = 118) | `test_dbm_runs_every_day_on_every_node` | ✅ |
+| 6 | Full run with check | no `InvariantError`; B ≥ B_min; consecutive changes of one buffer > W days apart | `test_buffers_on_a_full_run` | ✅ |
+
+Notes: 🟡 rows depend on the pull assumptions in the README (d_max window and rounding, cool-down).
+**Open issue** (README, Pull assumptions): with zones by stock on hand the CW buffer ratchets to ≈ 275 000
+within a year and β ≈ 0.9998 for every f ≥ 1; the calibration (4.35) has no root. No test asserts β
+monotone in f for pull until this is settled with the report author (`test_limits` row 3).
+
 ## `tests/test_allocation.py` — allocation under CW shortage
 
-Push and the temporary order-mean policy share `proportional_floor` and are both tested.
+Push and the temporary order-mean policy share `proportional_floor` and are both tested in rows 1–2.
 
 | # | Checked | Expected | Status |
 |---|---|---|---|
 | 1 | Push, proportional rule (4.25) | x_i = ⌊q_i·min(1, stock/Σq)⌋ exactly (Fractions); Σ x ≤ stock; leftover from rounding ≤ N − 1 units; hand cases (12, 20, 30, 40 of 51 → 6, 10, 15, 20) | ✅ `test_proportional_rule_on_shortage` |
 | 2 | Push, no shortage | x_i = q_i for all regions (also stock = Σq); empty CW ships nothing | ✅ `test_no_shortage_fills_every_order` |
-| 3 | Pull, penetration order (4.31) | regions served in descending (B − IP)/B; each filled to its order before the next | ⬜ |
-| 4 | Pull, ties and zero stock | deterministic tie-break; x = 0 when the CW is empty | ⬜ |
-| 5 | Both rules | satisfy (4.14) on random inputs | ⬜ |
+| 3 | Pull, penetration order (4.31) | regions served in descending (B − IP)/B (Tampa, Atlanta, S. Florida, Orlando in the hand case); each filled to its order before the next; no shortage → x = q; a subset of regions | ✅ `test_pull_serves_regions_in_descending_penetration` |
+| 4 | Pull, ties and zero stock | ties go to the lower region index; x = 0 when the CW is empty | ✅ `test_pull_ties_and_empty_cw` |
+| 5 | All rules | satisfy (4.14) on random inputs (integer, 0 ≤ x ≤ q, Σx ≤ stock; pull ships the whole stock on shortage) | ✅ `test_allocation_satisfies_the_cw_constraint` |
 
 ## `tests/test_limits.py` — limiting cases
 
@@ -165,7 +197,7 @@ Push and the temporary order-mean policy share `proportional_floor` and are both
 
 | Module | Proposed check |
 |---|---|
-| `policies/dbm.py` | zone thresholds (4.29); "too much red" / "too much green" triggers and cool-down (4.30); buffer never below B_min |
+| `policies/dbm.py` | done: see `tests/test_dbm.py` above |
 | `experiment/calibrate.py` | bisection (4.35) returns θ\* with β(θ\*) ≥ β\* on a stub monotone response |
 
 ## Mapping to the report

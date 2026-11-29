@@ -181,9 +181,11 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (4.24) | order quantity q = S − IP if IP < s | `policies/push.py` | `Push.order_qty` | ✅ |
 | (4.25) | proportional allocation, rounded down | `policies/base.py`, `policies/push.py` | `proportional_floor`, `Push.allocate` | ✅ |
 | — | weekly forecast update from sales / regional orders (event 7) | `policies/push.py` | `Push.control_update` | ✅ |
-| (4.26)–(4.28) | B₀, d_max, order quantity (pull) | `policies/pull.py` | | ⬜ |
-| (4.29)–(4.30) | zones, DBM rule | `policies/dbm.py` | | ⬜ |
-| (4.31) | allocation by buffer penetration | `policies/pull.py` | | ⬜ |
+| (4.26)–(4.27) | B₀ = ⌈f·d_max·T_rep⌉ (2.3), B_min, d_max over a T_rep window | `policies/pull.py` | `d_max`, `buffer_sizes`, `Pull.init_node` | ✅ |
+| (4.28) | order quantity q = max(0, B − IP) | `policies/pull.py` | `Pull.order_qty` | ✅ |
+| (4.29) | zones (green / yellow / red) | `policies/dbm.py` | `BufferManager.zone`, `Zone` | ✅ |
+| (4.30) | "too much red / green" rule, cool-down | `policies/dbm.py` | `BufferManager.update` (called by `Pull.control_update`) | ✅ |
+| (4.31) | allocation by buffer penetration | `policies/pull.py` | `Pull.allocate` | ✅ |
 | (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
 | (4.35) | calibration β(θ) = β\* | `experiment/calibrate.py` | | ⬜ |
 
@@ -201,16 +203,16 @@ Implementation order (matches the weekly plan):
 
 1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
 2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
-3. [ ] `forecast` + `push`, then `dbm` + `pull`
+3. [x] `forecast` + `push`, then `dbm` + `pull`
 4. [ ] `cli`, `welch`, `recorder`
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
 `cli.py` with `check-inputs`. Step 2: `model/` (phases, nodes, processes, network, invariants),
 `stats/` (collector, metrics), `policies/order_mean.py`, `run.py`, `tests/test_deterministic.py`,
-`tests/test_invariants.py`. Step 3 (in progress): `forecast/holt_winters.py`, `policies/push.py`,
-`tests/test_forecast.py`, `tests/test_push.py`, `tests/test_allocation.py` (push rows); `dbm.py` and
-`pull.py` are not started.
+`tests/test_invariants.py`. Step 3: `forecast/holt_winters.py`, `policies/push.py`, `policies/dbm.py`,
+`policies/pull.py`, `tests/test_forecast.py`, `tests/test_push.py`, `tests/test_dbm.py`,
+`tests/test_pull.py`, `tests/test_allocation.py`.
 
 Holt–Winters assumptions (the report is silent; `forecast/holt_winters.py` docstring): initial MAD_0 = 0;
 a week belongs to the month of its middle day (observed week w = days 7w+1 … 7w+7); the initial seasonal
@@ -222,6 +224,19 @@ Push assumptions (`policies/push.py` docstring): the weekly update runs on days 
 phase, after that day's sales, so the observed week is days d−6 … d; the CW forecasts the *requested*
 regional orders q_i of the week (not the shipments); s and S are rounded separately; L̄ = E[L_c] ≈ 110.4 as
 in the report although orders arrive after ⌈L_c⌉ (≈ 110.9 days on average); no clamping at 0.
+
+Pull assumptions (`policies/pull.py`, `policies/dbm.py` docstrings): the zone (4.29) uses the stock on hand,
+the allocation (4.31) ranks regions by (B − IP)/B (inventory position), as the two passages are written;
+d_max (4.27) for a fractional T_rep gives the last day of the window the weight T_rep − ⌊T_rep⌋ and treats
+the year as periodic; B_0 = ⌈f·d_max·T_rep⌉, B_min = ⌈d_max·T_rep⌉ (no f), f ≥ 1 is enforced; the DBM
+counters keep counting during the W-day cool-down (only the change is suppressed); allocation ties go to
+the lower region index; the CW zone is evaluated every day although the CW orders weekly.
+**Open issue (report vs. behaviour):** with zones by on-hand stock the CW buffer ratchets up. About 90 % of
+B_CW is in transit (T_rep,CW ≈ 117 d, mostly sea freight), so on-hand stock sits in the red zone and
+"too much red" fires every W_CW = 118 days until B_CW ≈ 275 000 (2.4× B_0) within the first year. Result at
+f = 1…1.6: β ≈ 0.9998 and Ī ≈ 150–170 k, almost independent of f, so β\* = 0.95 has no root for f ≥ 1 and
+(4.35) cannot be solved. With zones by inventory position the CW buffer stays at B_0, but β ≈ 0.985
+(25 000 lost units) and f has little effect either. To be decided with the report author before `calibrate`.
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

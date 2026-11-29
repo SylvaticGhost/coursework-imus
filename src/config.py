@@ -158,8 +158,14 @@ class PullParams:
     k_G: int = 2
     buffer_step: float = 1 / 3
     W_min: int = 7
+    yellow_from: float = 1 / 3       # penetration ρ where the yellow zone starts (4.29)
+    red_from: float = 2 / 3          # penetration ρ where the red zone starts (4.29)
 
     def __post_init__(self) -> None:
+        if self.f is not None and self.f < 1.0:
+            raise ValueError("f: requires f >= 1 (2.3)")
+        if not 0.0 < self.yellow_from < self.red_from < 1.0:
+            raise ValueError("zones: requires 0 < yellow_from < red_from < 1")
         if not 0.0 < self.theta_R <= 1.0:
             raise ValueError("theta_R: requires 0 < θ_R <= 1")
         if self.k_G < 1:
