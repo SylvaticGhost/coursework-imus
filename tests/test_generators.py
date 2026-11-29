@@ -197,9 +197,26 @@ def test_regions_independent():
     assert np.all(np.abs(off) < Z / np.sqrt(T))
 
 
+# 13 -----------------------------------------------------------------------------------------
 def test_init_residual():
     paths = build_inputs(DEFAULT, Streams(SEED, 0))
     res = paths.init_residual
     R_c = DEFAULT.push.R_c
     assert len(res) == int(np.ceil(Lc_bounds(LT)[1] / R_c))
     assert res.max() <= np.ceil(Lc_bounds(LT)[1]) - R_c
+
+
+# 14 -----------------------------------------------------------------------------------------
+def test_crn_shared_across_policies():
+    base = build_inputs(DEFAULT, Streams(SEED, 0))
+    cfg = replace(DEFAULT,
+                  push=replace(DEFAULT.push, k=1.5, a=0.2, b=0.1, g=0.3),
+                  pull=replace(DEFAULT.pull, f=0.7))
+    assert base.equals(build_inputs(cfg, Streams(SEED, 0)))
+    assert (base.N, base.T, base.n_reviews) == (DEFAULT.N, DEFAULT.horizon.T, len(base.Lc))
+    assert base.n_reviews == -(-DEFAULT.horizon.T // DEFAULT.R_c)
+    for name in ("demand", "Lc", "Lr"):
+        with pytest.raises(ValueError):
+            getattr(base, name)[0] = 0
+    with pytest.raises(ValueError):
+        replace(base, demand=base.demand[:, :-1])

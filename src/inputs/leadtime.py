@@ -107,7 +107,7 @@ def sample_init_residual(streams: Streams, cfg: Config) -> np.ndarray:
     every batch that can still be in transit. Values ≤ 0 mean the batch has already arrived.
     Batch sizes are set by the model (section 5), not here.
     """
-    R_c = cfg.push.R_c
+    R_c = cfg.R_c
     n = int(np.ceil(Lc_bounds(cfg.leadtime)[1] / R_c))
     g = streams["init"]
     Lc = sum(_Lc_components(g, g, g, g, g, cfg.leadtime, n).values())

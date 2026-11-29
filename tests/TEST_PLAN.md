@@ -43,6 +43,7 @@ D ≈ 2.03, max ≤ 18 d, inspection share ≈ 0.03; NB demand CV ≈ 0.3.
 | 11 | Stream independence | changing `p_insp` or `sea_shift` leaves demand, L_r and the production stage unchanged; `sea_shift` shifts the sea stage by exactly that amount | `test_stream_independence` | ✅ |
 | 12 | Independence of regions | pairwise demand correlation ≈ 0 (each \|ρ\| < z/√T) | `test_regions_independent` | ✅ |
 | 13 | CW initial residual pipeline (not in the original list) | length ⌈max L_c / R_c⌉, values bounded by max L_c − R_c | `test_init_residual` | 🟡 |
+| 14 | Common random numbers at the input level (not in the original list) | `InputPaths` do not change when push (k, a, b, g) or pull (f) parameters change; arrays are read-only; `N`, `T`, `n_reviews` consistent with ⌈T / R_c⌉; mismatched shapes rejected (`ValueError`) | `test_crn_shared_across_policies` | ✅ |
 
 Notes:
 
@@ -52,29 +53,48 @@ Notes:
   of asserting exact independence. The document states exact independence below (4.3); decide
   whether to correct the document or normalise the indices by day weights.
 * **Row 13** encodes the provisional assumption about the CW pipeline at t = 0 (open question,
-  see README). Revisit when that assumption is settled.
+  see README). Revisit when that assumption is settled. The report only says the initial state is
+  "conditional" and defers the values to chapter 5.
+* **Row 14.** Covers the inputs only; the model-level check (both policies in one replication
+  consume identical paths during a run) stays in `test_limits.py` row 4.
+* **Factor X4, number of regions N.** Not supported by the inputs yet: `REGIONS` and
+  `DemandParams` fix N = 4 and `STREAMS` only has `demand_0..3`. X4 as the mean CW lead time works.
+  Needed only if the experiment design picks N for X4.
+* **Day indexing.** The report counts days k = 1..T; `InputPaths` is 0-based (d = k − 1), see the
+  module docstring of `src/inputs/paths.py`.
 
 ## `tests/test_deterministic.py` — hand-computed trajectory (step 2)
 
-Constant demand and constant delivery times, temporary "order the mean" policy; the simulated
-trajectory must equal a hand calculation reproduced in the report.
+Constant demand D = (12, 20, 30, 40), constant delivery times (L_r = 2 to region 0, 1 to the others),
+L_c = 5, `OrderMean` policy, T = 20, T_w = 8; the expected day-by-day table is a literal in the test,
+worked out by hand and cross-checked with an independent loop that shares no code with the model.
+The scenario includes a CW shortage (day 1: proportional allocation 6/10/15/20 of 51 units) and lost
+sales in the warm-up.
 
-| # | Checked | Expected | Status |
-|---|---|---|---|
-| 1 | `on_hand`, in-transit and IP of the CW and one region over the first days | match the hand table day by day (arrival, demand, control, order, allocation order of section 3.4) | ⬜ |
-| 2 | Arrival timing | order placed on day k arrives on day k + L and not earlier; goods arriving on day k are sellable on day k | ⬜ |
-| 3 | Sales and lost sales | min(D, on_hand) sold; the rest lost; β from (4.32) equals the hand value | ⬜ |
-| 4 | Statistics reset at T_w | counters restart; Ī averaged only over days T_w + 1 … T | ⬜ |
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | `on_hand`, in-transit and IP of the CW and region 0 over 20 days | match the hand table day by day (arrival, demand, order, allocation order of section 3.4) | `test_hand_trajectory` | ✅ |
+| 2 | Arrival timing | order placed on day k arrives on day k + L and not earlier; goods arriving on day k are sellable on day k | `test_arrival_timing` | ✅ |
+| 3 | Sales and lost sales | min(D, on_hand) sold, the rest lost (region 0: 18 lost in the warm-up); β from (4.32) equals the hand value (1.0 over K, 0 lost) | `test_sales_lost_and_beta` | ✅ |
+| 4 | Statistics reset at T_w | |K| = 12 days; Ī = 782, Ī_tr = 607 averaged over days T_w + 1 … T only (the whole-run mean differs); order counts over K | `test_statistics_reset_at_Tw` | ✅ |
 
 ## `tests/test_invariants.py` — balance invariants (step 2)
 
-| # | Checked | Expected | Status |
-|---|---|---|---|
-| 1 | Regional balance (4.15) on random runs, both policies, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost | ⬜ |
-| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | ⬜ |
-| 3 | Allocation constraints (4.14) in every run | 0 ≤ x_i ≤ q_i and Σ x_i ≤ CW stock | ⬜ |
-| 4 | Integrality and sign | all stocks, orders and flows are integers; on_hand ≥ 0 | ⬜ |
-| 5 | A scenario with frequent CW shortage and one with none | invariants hold in both | ⬜ |
+Four scenarios × three replications (`OrderMean`; push and pull are added in step 3): CW shortage
+(empty start, orders ×1.4), default start, lost sales (orders ×0.6), no shortage (ample CW stock).
+The model checks the invariants every day (`check=True`); the test recomputes them independently.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Regional balance (4.15) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean only; push/pull in step 3) |
+| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean only) |
+| 3 | Allocation constraints (4.14) in every run | 0 ≤ x_i ≤ q_i and Σ x_i ≤ CW stock, every allocation call recorded and re-checked | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
+| 4 | Integrality and sign | all stocks are `int` and ≥ 0; non-integer / negative orders rejected | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
+| 5 | A scenario with frequent CW shortage and one with none | invariants hold in both; the shortage scenarios have ≥ 1 allocation with Σq > stock, the ample one none | `test_balances_on_random_runs` | ✅ |
+| 6 | The checker itself (not in the original list) | tampering with a stock, a lost counter, Q_CW or making a stock negative raises `InvariantError`; over-allocation and negative orders raise | `test_checker_detects_violations`, `test_bad_policy_is_rejected` | ✅ |
+
+Note: initial state (stocks and CW pipeline) is the provisional assumption of `InitialStateParams`;
+the hand table depends on it only through the values set explicitly in the test.
 
 ## `tests/test_allocation.py` — allocation under CW shortage
 

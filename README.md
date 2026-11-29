@@ -100,20 +100,21 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   └── holt_winters.py      # (4.17)–(4.21): level, trend, season, MAD
 │   ├── policies/
 │   │   ├── base.py              # abstract Policy
+│   │   ├── order_mean.py        # temporary "order the mean" policy (test fixture)
 │   │   ├── push.py              # s, S (4.22)–(4.24), proportional allocation (4.25)
 │   │   ├── pull.py              # B0 (4.26)–(4.27), q (4.28), allocation (4.31)
 │   │   └── dbm.py               # zones (4.29), counters, rule (4.30)
 │   ├── model/
 │   │   ├── phases.py            # intra-day phase offsets: ARRIVAL=0.0 … RECORD=0.9
 │   │   ├── nodes.py             # Warehouse, CentralWarehouse: on_hand, in_transit, IP
-│   │   ├── processes.py         # SimPy processes: demand, reviews, shipments, DBM/forecast
-│   │   ├── network.py           # build_network(cfg, policy, streams), initial state
+│   │   ├── processes.py         # SimPy processes: demand, control, order, allocate, record, arrivals
+│   │   ├── network.py           # build_network(env, cfg, policy, paths), initial state
 │   │   └── invariants.py        # balance checks (4.15)–(4.16)
 │   ├── stats/
 │   │   ├── collector.py         # counters and integrals, reset at T_w
 │   │   ├── metrics.py           # β, β_i, Ī, Ī_tr (4.32)–(4.34) → Result
 │   │   └── recorder.py          # CSV daily_state / orders (off in mass runs)
-│   ├── run.py                   # run_replication(cfg, policy, seed) -> Result
+│   ├── run.py                   # simulate(...) -> Network, run_replication(...) -> Result
 │   ├── experiment/
 │   │   ├── replications.py      # n replications, multiprocessing, confidence intervals
 │   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.35)
@@ -157,7 +158,7 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 
 | Formulas | Quantity | Module | Function / class | |
 |---|---|---|---|---|
-| Tables 4.1, 4.4 | input and policy parameters | `config.py` | `Config`, `DemandParams`, `LeadTimeParams`, `DeliveryParams`, `PushParams`, `PullParams`, `HorizonParams` | ✅ |
+| Tables 4.1, 4.4 | input and policy parameters | `config.py` | `Config`, `DemandParams`, `LeadTimeParams`, `DeliveryParams`, `PushParams`, `PullParams`, `HorizonParams`, `InitialStateParams` (provisional) | ✅ |
 | (4.10) | E[L_c] | `config.py` | `LeadTimeParams.mean_L_c` | ✅ |
 | (4.26) | T_rep,i, T_rep,CW | `config.py` | `Config.T_rep_region`, `Config.T_rep_cw` | ✅ |
 | (4.30) | window W_i, W_CW | `config.py` | `Config.W_region`, `Config.W_cw` | ✅ |
@@ -168,16 +169,19 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (4.9) | customs mixture | `inputs/leadtime.py` | `customs` | ✅ |
 | (4.10) | E[L_c], σ[L_c] analytically | `inputs/leadtime.py` | `Lc_moments` (mean = `LeadTimeParams.mean_L_c`) | ✅ |
 | (4.11) | L_r,i | `inputs/leadtime.py` | `sample_Lr` | ✅ |
-| — | input trajectories for the whole horizon (CRN) | `inputs/paths.py` | `InputPaths`, `build_inputs` | ✅ |
-| (4.12)–(4.14) | inventory position, allocation constraints | `model/nodes.py` | | ⬜ |
-| (4.15)–(4.16) | balance invariants | `model/invariants.py` | | ⬜ |
+| — | input trajectories for the whole horizon (CRN); 0-based days, `Lc[j]` for the review on day `j·R_c` | `inputs/paths.py` | `InputPaths`, `build_inputs` | ✅ |
+| (4.12)–(4.13) | inventory position of a region / the CW | `model/nodes.py` | `Warehouse.IP`, `CentralWarehouse.IP` | ✅ |
+| (4.14) | allocation constraints | `model/invariants.py` | `check_allocation` | ✅ |
+| (4.15)–(4.16) | balance invariants | `model/invariants.py` | `check_daily` | ✅ |
+| — | sales, lost sales, shipments, arrivals (Tables 4.2–4.3, priorities) | `model/processes.py`, `model/network.py` | `demand`, `order`, `allocate`, `deliver`, `build_network` | ✅ |
+| — | temporary "order the mean" policy (test fixture) | `policies/order_mean.py` | `OrderMean` | ✅ |
 | (4.17)–(4.21) | Holt–Winters, MAD | `forecast/holt_winters.py` | | ⬜ |
 | (4.22)–(4.24) | s, S, order quantity (push) | `policies/push.py` | | ⬜ |
 | (4.25) | proportional allocation | `policies/push.py` | | ⬜ |
 | (4.26)–(4.28) | B₀, d_max, order quantity (pull) | `policies/pull.py` | | ⬜ |
 | (4.29)–(4.30) | zones, DBM rule | `policies/dbm.py` | | ⬜ |
 | (4.31) | allocation by buffer penetration | `policies/pull.py` | | ⬜ |
-| (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | | ⬜ |
+| (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
 | (4.35) | calibration β(θ) = β\* | `experiment/calibrate.py` | | ⬜ |
 
 ## Reproducibility
@@ -193,17 +197,32 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 Implementation order (matches the weekly plan):
 
 1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
-2. [ ] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
+2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
 3. [ ] `forecast` + `push`, then `dbm` + `pull`
 4. [ ] `cli`, `welch`, `recorder`
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
-`cli.py` with `check-inputs`.
+`cli.py` with `check-inputs`. Step 2: `model/` (phases, nodes, processes, network, invariants),
+`stats/` (collector, metrics), `policies/order_mean.py`, `run.py`, `tests/test_deterministic.py`,
+`tests/test_invariants.py`.
+
+Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
+`run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days
+T_w+1 … T). Pass the same `paths` (`build_inputs`) to both policies of a replication for CRN.
+`build_network(env, cfg, policy, paths)` takes the prebuilt `InputPaths` instead of the streams.
+Balance invariants (4.14)–(4.16) are checked every day while the model runs (`check=True`).
+
+Initial state (**provisional assumption**, `InitialStateParams` in `config.py`): the report only calls
+it "conditional" and defers the values to chapter 5. Regions start with 14 days of mean demand, the CW
+with 14 days of network demand, nothing in transit to the regions, and every batch of the initial CW
+pipeline (`init_residual`) is R_c·Σμ_i(0) units. Revisit when chapter 5 fixes the initial state.
 
 Input design: demand and lead times are generated for the whole horizon before the SimPy run
 (`InputPaths`); the model reads L_c by the CW review number and D, L_r by the day, so push and
-pull get identical inputs even though they order at different times. The initial CW pipeline
+pull get identical inputs even though they order at different times. The indexing contract (0-based
+days, `Lc[j]` for the CW review on day `j·R_c`, `R_c` from `Config.R_c`) is fixed in the docstring of
+`inputs/paths.py` for step 2. The initial CW pipeline
 (`init_residual`) is a provisional assumption until section 5 fixes the initial state.
 
 ## Language

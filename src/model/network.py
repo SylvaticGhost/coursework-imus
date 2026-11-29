@@ -1,0 +1,80 @@
+"""Network assembly: nodes, provisional initial state, processes (sections 4.3, 3.7)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import simpy
+
+from ..config import Config
+from ..inputs.paths import InputPaths
+from ..policies.base import Policy
+from ..stats.collector import Collector
+from .nodes import CentralWarehouse, Warehouse
+from .phases import ARRIVAL, wait_until
+
+
+@dataclass
+class Network:
+    env: simpy.Environment
+    cfg: Config
+    paths: InputPaths
+    policy: Policy
+    cw: CentralWarehouse
+    regions: list[Warehouse]
+    collector: Collector
+    W0: int                                  # all goods in the network at t = 0 (4.16)
+    check: bool = True                       # run-time balance checks (4.14)–(4.16)
+    orders: dict[int, int] = field(default_factory=dict)   # regional orders of the current day
+
+
+def initial_state(cfg: Config, paths: InputPaths) -> tuple[list[int], int, list[tuple[int, int]]]:
+    """Provisional initial state (ASSUMPTION, see `InitialStateParams`).
+
+    Returns (I_0,i for each region, I_0,CW, pipeline batches as (arrival day, quantity)).
+    Pipeline residual times ≤ 0 mean the batch has already arrived and is part of I_0,CW.
+    """
+    init = cfg.initial
+    mu0 = paths.mu[:, 0]
+    regions = [int(round(m * init.region_cover_days)) for m in mu0]
+    cw = int(round(mu0.sum() * init.cw_cover_days))
+    batch = int(round(mu0.sum() * cfg.R_c))
+    pipeline = [(int(r), batch) for r in paths.init_residual if r > 0]
+    return regions, cw, pipeline
+
+
+def _validate(cfg: Config, policy: Policy, paths: InputPaths) -> None:
+    if paths.N != cfg.N or paths.T != cfg.horizon.T:
+        raise ValueError(f"inputs have shape (N={paths.N}, T={paths.T}); "
+                         f"config expects (N={cfg.N}, T={cfg.horizon.T})")
+    if paths.n_reviews != -(-cfg.horizon.T // cfg.R_c):
+        raise ValueError("inputs: number of CW review lead times does not match ⌈T / R_c⌉")
+    if (np.asarray(paths.demand) < 0).any():
+        raise ValueError("inputs: negative demand")
+
+
+def build_network(env: simpy.Environment, cfg: Config, policy: Policy, paths: InputPaths,
+                  check: bool = True) -> Network:
+    """Create the nodes, apply the initial state and start all processes on `env`."""
+    from . import processes
+
+    _validate(cfg, policy, paths)
+    stock0, cw0, pipeline = initial_state(cfg, paths)
+    cw = CentralWarehouse(cw0)
+    regions = [Warehouse(i, s) for i, s in enumerate(stock0)]
+    for _, qty in pipeline:
+        cw.in_transit += qty
+    net = Network(env=env, cfg=cfg, paths=paths, policy=policy, cw=cw, regions=regions,
+                  collector=Collector(cfg, cw, regions),
+                  W0=cw0 + sum(stock0) + sum(q for _, q in pipeline), check=check)
+    if policy.review_period(cw) != cfg.R_c:
+        raise ValueError(f"policy CW review period {policy.review_period(cw)} != R_c = {cfg.R_c}")
+    for node in (cw, *regions):
+        policy.init_node(node, cfg)
+    for day, qty in pipeline:
+        env.process(processes.deliver(net, cw, qty, day))
+    for proc in (processes.demand, processes.control, processes.order, processes.allocate,
+                 processes.record):
+        env.process(proc(net))
+    return net

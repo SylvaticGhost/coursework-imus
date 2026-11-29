@@ -170,6 +170,25 @@ class HorizonParams:
 
 
 @dataclass(frozen=True)
+class InitialStateParams:
+    """Initial state of the network at t = 0 (ASSUMPTION).
+
+    The report only says the initial state is "conditional" (section 3.7) and defers the values
+    I_0,i, I_0,CW to chapter 5. Provisional policy-independent rule: a region starts with
+    `region_cover_days` of mean demand on hand, the CW with `cw_cover_days` of network demand,
+    nothing is in transit to the regions, and every batch of the initial CW pipeline holds one
+    review period of network demand (R_c · Σ μ_i). Revisit when chapter 5 fixes the initial state.
+    """
+
+    region_cover_days: float = 14.0
+    cw_cover_days: float = 14.0
+
+    def __post_init__(self) -> None:
+        if self.region_cover_days < 0 or self.cw_cover_days < 0:
+            raise ValueError("cover days must be non-negative")
+
+
+@dataclass(frozen=True)
 class RandomParams:
     """Random number generation (rng.py). base_seed is a free choice, fixed for reproducibility."""
 
@@ -195,12 +214,18 @@ class Config:
     push: PushParams = field(default_factory=PushParams)
     pull: PullParams = field(default_factory=PullParams)
     horizon: HorizonParams = field(default_factory=HorizonParams)
+    initial: InitialStateParams = field(default_factory=InitialStateParams)
     random: RandomParams = field(default_factory=RandomParams)
     check: CheckParams = field(default_factory=CheckParams)
 
     @property
     def N(self) -> int:
         return len(self.demand.mu)
+
+    @property
+    def R_c(self) -> int:
+        """CW review period R_c, days; the same for both policies (Table 3.2, event 6)."""
+        return self.push.R_c
 
     def T_rep_region(self, i: int) -> float:
         """T_rep,i = 1 + E[L_r,i] (4.26): 2 days; 2.5 for South Florida."""
