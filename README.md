@@ -175,7 +175,8 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (4.15)–(4.16) | balance invariants | `model/invariants.py` | `check_daily` | ✅ |
 | — | sales, lost sales, shipments, arrivals (Tables 4.2–4.3, priorities) | `model/processes.py`, `model/network.py` | `demand`, `order`, `allocate`, `deliver`, `build_network` | ✅ |
 | — | temporary "order the mean" policy (test fixture) | `policies/order_mean.py` | `OrderMean` | ✅ |
-| (4.17)–(4.21) | Holt–Winters, MAD | `forecast/holt_winters.py` | | ⬜ |
+| (4.17)–(4.21) | Holt–Winters, MAD, σ_w | `forecast/holt_winters.py` | `HoltWinters.update`, `.forecast`, `.sigma_w`, `.from_config`, `initial_season` | ✅ |
+| (4.22) D̂(H) | forecast demand over H days | `forecast/holt_winters.py` | `HoltWinters.demand` (s, S themselves: `push.py`) | ✅ |
 | (4.22)–(4.24) | s, S, order quantity (push) | `policies/push.py` | | ⬜ |
 | (4.25) | proportional allocation | `policies/push.py` | | ⬜ |
 | (4.26)–(4.28) | B₀, d_max, order quantity (pull) | `policies/pull.py` | | ⬜ |
@@ -205,7 +206,13 @@ Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
 `cli.py` with `check-inputs`. Step 2: `model/` (phases, nodes, processes, network, invariants),
 `stats/` (collector, metrics), `policies/order_mean.py`, `run.py`, `tests/test_deterministic.py`,
-`tests/test_invariants.py`.
+`tests/test_invariants.py`. Step 3 (in progress): `forecast/holt_winters.py` + `tests/test_forecast.py`
+(`push.py`, `dbm.py`, `pull.py` not started).
+
+Holt–Winters assumptions (the report is silent; `forecast/holt_winters.py` docstring): initial MAD_0 = 0;
+a week belongs to the month of its middle day; the initial seasonal coefficients are the κ-scaled
+indices (4.3), not the raw s_m (identical at κ = 1). The recursion raises `ForecastError` if the level
+becomes non-positive ((4.19) divides by it). a, b, g stay `None` until `tune-hw` (step 4).
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

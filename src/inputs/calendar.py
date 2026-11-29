@@ -14,6 +14,7 @@ import numpy as np
 DAYS_IN_MONTH: tuple[int, ...] = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 DAYS_IN_YEAR: int = sum(DAYS_IN_MONTH)
 MONTHS_IN_YEAR: int = len(DAYS_IN_MONTH)
+DAYS_IN_WEEK: int = 7
 
 _MONTH_OF_DAY_OF_YEAR = np.repeat(np.arange(MONTHS_IN_YEAR), DAYS_IN_MONTH)
 

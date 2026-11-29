@@ -96,6 +96,28 @@ The model checks the invariants every day (`check=True`); the test recomputes th
 Note: initial state (stocks and CW pipeline) is the provisional assumption of `InitialStateParams`;
 the hand table depends on it only through the values set explicitly in the test.
 
+## `tests/test_forecast.py` — Holt–Winters and MAD (step 3)
+
+Hand table: season m = 2, a = b = g = ω = 1/2, ℓ_0 = 100, c = (1.2; 0.8), y = (132; 72; 126); expected
+values worked out by hand and cross-checked with an exact-fraction loop (no shared code). a, b, g are not
+tuned yet, so tests set them explicitly (`tune-hw` is step 4).
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Recursion (4.17)–(4.19), MAD (4.21) | ŷ_t, ℓ, u, c, MAD after each of 3 weeks match the hand table to 1e-12 | `test_recursion_hand_table` | ✅ |
+| 2 | Purely seasonal series | forecast error 0, ℓ constant, u = 0, c unchanged, MAD = 0 | `test_pure_seasonal_series_has_no_error` | ✅ |
+| 3 | h-step forecast (4.20) | (ℓ + h·u)·c_(t+h−m), h = m uses the freshly updated c_t; h ∉ [1; m] rejected | `test_multi_step_forecast` | ✅ |
+| 4 | MAD / σ_w (4.21) | σ_w = 1.25·MAD; MAD_0 is smoothed, not replaced | `test_mad_and_sigma` | ✅ |
+| 5 | D̂(H) of (4.22) | whole weeks summed, last week proportional; H outside [0; 7m] rejected | `test_cumulative_demand` | ✅ |
+| 6 | Start from config | ℓ_0 = 7μ, u_0 = 0, MAD_0 = 0; week → month of its middle day; κ-scaled indices | `test_initial_state_from_config` | 🟡 |
+| 7 | Invalid input | a, b, g unset or outside (0; 1), bad season, ℓ ≤ 0, y < 0 → `ValueError`; level driven ≤ 0 → `ForecastError` | `test_invalid_input` | ✅ |
+| 8 | Input season array is copied, not mutated | unchanged after updates | `test_does_not_mutate_input_season` | ✅ |
+| 9 | Tracking the model's own demand (6 years, region 0, a = 0.2, b = 0.05, g = 0.1) | mean error within 4 SE of 0; mean \|e\|/ŷ < 0.15; mean σ_w / sd(e) ∈ (0.7; 1.4) | `test_tracks_simulated_weekly_demand` | ✅ |
+
+Notes: row 6 depends on the assumptions listed in the README (week→month rule, scaled indices, MAD_0 = 0).
+Row 9 bounds are loose by design (seed fixed): they catch a broken recursion, not a mistuned a, b, g.
+Observed: bias ≈ 0.08 SE, mean |e|/ŷ ≈ 0.10, σ_w / sd(e) ≈ 0.95.
+
 ## `tests/test_allocation.py` — allocation under CW shortage
 
 | # | Checked | Expected | Status |
@@ -119,7 +141,6 @@ the hand table depends on it only through the values set explicitly in the test.
 
 | Module | Proposed check |
 |---|---|
-| `forecast/holt_winters.py` | exact recursion (4.17)–(4.19) on a short hand-worked series; a purely seasonal series is forecast without error; MAD (4.21) update |
 | `policies/dbm.py` | zone thresholds (4.29); "too much red" / "too much green" triggers and cool-down (4.30); buffer never below B_min |
 | `experiment/calibrate.py` | bisection (4.35) returns θ\* with β(θ\*) ≥ β\* on a stub monotone response |
 

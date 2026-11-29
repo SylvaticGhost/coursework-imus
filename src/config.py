@@ -128,6 +128,7 @@ class PushParams:
     b: float | None = None
     g: float | None = None
     omega: float = 0.1
+    sigma_per_mad: float = 1.25      # σ / MAD for a normal law (4.21)
     k: float | None = None
 
     def __post_init__(self) -> None:
@@ -137,6 +138,10 @@ class PushParams:
                 raise ValueError(f"{name}: requires 0 < {name} < 1")
         if not 0.0 < self.omega < 1.0:
             raise ValueError("omega: requires 0 < ω < 1")
+        if self.sigma_per_mad <= 0:
+            raise ValueError("sigma_per_mad: must be positive")
+        if self.m < 2:
+            raise ValueError("m: season length must be at least 2 weeks")
 
 
 @dataclass(frozen=True)
