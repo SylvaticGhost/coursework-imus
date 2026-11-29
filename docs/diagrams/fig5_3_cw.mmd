@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 25, "rankSpacing": 30, "htmlLabels": true}, "themeVariables": {"fontSize": "15px"}}}%%
+flowchart LR
+    subgraph SUP["а) Поповнення від виробників (фази 0,0 – 0,3)"]
+        direction TB
+        A0{"Надійшла партія?"}
+        A1["Прийом партії Q (замовлена в t′,<br/>t′ + ⌈L_c⌉ = t):<br/>в дорозі −= Q; на складі += Q"]
+        B["0,2 Керування ЦС:<br/>push — тижневий прогноз суми q_i, s, S;<br/>pull — зона й буфер B_CW (DBM)"]
+        C{"(t − 1) mod R_c = 0 ?"}
+        D["Q = policy.order_qty(IP_CW):<br/>push — S − IP, якщо IP < s (4.24);<br/>pull — max(0; B − IP) (4.28)"]
+        F["Якщо Q > 0: замовлення виробникові,<br/>в дорозі += Q; прибуття в день t + ⌈L_c⌉"]
+        A0 -- так --> A1 --> B
+        A0 -- ні --> B
+        B --> C
+        C -- так --> D --> F
+    end
+
+    subgraph ALLOC["б) Розподіл запасу ЦС між регіонами (фаза 0,4)"]
+        direction TB
+        G["Замовлення регіонів {q_i}, q_i > 0;<br/>M — запас ЦС на складі"]
+        H{"Σ q_i ≤ M ?"}
+        J["x_i = q_i для всіх i"]
+        L["push (4.25): пропорційно<br/>x_i = ⌊ q_i · M / Σ q_j ⌋"]
+        M["pull (4.31): регіони за спаданням<br/>проникнення (B_i − IP_i) / B_i,<br/>при рівності — за номером i;<br/>x_i = min(q_i, залишок); залишок −= x_i"]
+        N["Відправлення для кожного i з x_i > 0:<br/>на складі ЦС −= x_i; в дорозі до регіону i += x_i;<br/>прибуття в день t + ⌈L_r,i⌉.<br/>Частина q_i − x_i не переноситься"]
+        G --> H
+        H -- так --> J --> N
+        H -- "ні, push" --> L --> N
+        H -- "ні, pull" --> M --> N
+    end
+
+    SUP --> ALLOC

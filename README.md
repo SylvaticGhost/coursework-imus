@@ -137,6 +137,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   ├── test_invariants.py       # marker balance on random runs
 │   ├── test_allocation.py       # CW shortage for (4.25) and (4.31)
 │   └── test_limits.py           # limits: huge buffer → β→1, zero buffer → β→0
+├── docs/                        # chapter 5 material for the report (Ukrainian): tables 5.1–5.3, Mermaid diagrams 5.1–5.4
 ├── outputs/                     # CSV and results (git-ignored)
 └── figures/                     # finished figures for the report
 ```
