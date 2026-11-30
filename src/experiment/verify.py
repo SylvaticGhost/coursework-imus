@@ -35,7 +35,6 @@ from ..inputs.leadtime import sample_Lc
 from ..model.invariants import InvariantError
 from ..model.network import build_network
 from ..model.nodes import CentralWarehouse, Warehouse
-from ..policies.dbm import BufferManager
 from ..policies.order_mean import OrderMean
 from ..policies.pull import Pull
 from ..policies.push import Push
@@ -121,8 +120,8 @@ class Verifier:
         exp = cases.DET_CRITERIA
         got = {"days": res.days, "I_mean": res.I_mean, "I_tr": res.I_tr, "beta": res.beta,
                "lost": res.lost, "n_orders_cw": res.n_orders_cw}
-        labels = {"days": "|K|, діб", "I_mean": "Ī (4.33), од.", "I_tr": "Ī_tr (4.34), од.",
-                  "beta": "β (4.32)", "lost": "втрачений попит за K, од.", "n_orders_cw": "замовлень ЦС за K"}
+        labels = {"days": "|K|, діб", "I_mean": "Ī (4.31), од.", "I_tr": "Ī_tr (4.32), од.",
+                  "beta": "β (4.30)", "lost": "втрачений попит за K, од.", "n_orders_cw": "замовлень ЦС за K"}
         header = ("Показник", "Очікуване", "Отримане", "Збіг")
         return header, [(labels[k], _fmt(exp[k]), _fmt(got[k]), MATCH if exp[k] == got[k] else MISMATCH)
                         for k in exp]
@@ -164,8 +163,7 @@ class Verifier:
         for idx, exp in cases.PULL_HAND_BUFFERS.items():
             node = CentralWarehouse(0) if idx is None else Warehouse(idx, 0)
             pull.init_node(node, pull_cfg)
-            bm = node.state["dbm"]
-            add("pull: B₀, B_min", "(2.3), (4.26)–(4.27)", f"{_node_ua(idx)}, f = 1,2", exp, (bm.B, bm.B_min))
+            add("pull: буфер B", "(2.3), (4.26)–(4.27)", f"{_node_ua(idx)}, f = 1,2", exp, node.state["B"])
 
         add("push: розподіл при дефіциті", "(4.25)",
             f"q = (12; 20; 30; 40), запас ЦС {cases.ALLOC_PUSH_STOCK}",
@@ -176,32 +174,10 @@ class Verifier:
                                       cases.ALLOC_PULL_TIE_EXPECTED, ", рівне проникнення рег. 1 і 2")):
             regions = cases.pull_region_stubs(cases.ALLOC_PULL_B, ip)
             orders = {i: b - p for i, (b, p) in enumerate(zip(cases.ALLOC_PULL_B, ip))}
-            add("pull: розподіл при дефіциті", "(4.31)",
+            add("pull: розподіл при дефіциті", "(4.29)",
                 f"B = 100, IP = ({'; '.join(map(str, ip))}), запас ЦС {stock}{note}",
                 _vec(exp), _vec(pull.allocate(orders, stock, regions)))
 
-        def dbm():
-            return BufferManager(cases.DBM_B, cases.DBM_B_MIN, cases.DBM_W, self.cfg.pull)
-
-        bm, day = dbm(), None
-        for d in range(1, cases.DBM_W + 1):
-            bm.update(cases.DBM_RED)
-            if day is None and bm.B != cases.DBM_B:
-                day = d
-        add("DBM: «too much red»", "(4.30)", "B = 300, W = 7, θ_R = 0,5, запас 50 (червона зона)",
-            f"доба {cases.DBM_RED_DAY}, B = {cases.DBM_RED_B}", f"доба {day}, B = {bm.B}")
-        bm, day = dbm(), None
-        for d in range(1, 3 * cases.DBM_W):
-            bm.update(cases.DBM_GREEN)
-            if day is None and bm.B != cases.DBM_B:
-                day = d
-        add("DBM: «too much green»", "(4.30)", "B = 300, B_min = 150, k_G = 2, запас 250 (зелена зона)",
-            f"доба {cases.DBM_GREEN_DAY}, B = {cases.DBM_GREEN_B}", f"доба {day}, B = {bm.B}")
-        bm = dbm()
-        zone = bm.zone(cases.DBM_ALLOWANCE_STOCK, cases.DBM_ALLOWANCE).value
-        zone_ua = {"green": "зелена", "yellow": "жовта", "red": "червона"}
-        add("DBM: зона ЦС за буфером у наявності", "(4.29), п. 4.5",
-            "B = 300, A = 150, запас 60 (без A — червона)", "жовта", zone_ua[zone])
         return ("Правило", "Формула", "Значення змінних", "Очікуване", "Отримане", "Збіг"), rows
 
     # -- table 6.5 -------------------------------------------------------------------------------
@@ -214,11 +190,10 @@ class Verifier:
              lambda s, b: s["beta"] > b["beta"] and s["beta"] > 0.999 and s["I_mean"] > b["I_mean"]),
             ("push", "k = " + _num(v.k_low), with_theta(cfg, "push", v.k_low), "β < β(k*), Ī менше",
              lambda s, b: s["beta"] < b["beta"] and s["I_mean"] < b["I_mean"]),
-            ("pull", f"f = {_num(v.f_high)}, DBM вимкнено (B = B₀)",
-             replace(with_theta(cfg, "pull", v.f_high), pull=replace(cfg.pull, f=v.f_high, dbm_enabled=False)),
+            ("pull", f"f = {_num(v.f_high)}", with_theta(cfg, "pull", v.f_high),
              "β → 1, Ī зростає", lambda s, b: s["beta"] > 0.999 and s["I_mean"] > b["I_mean"]),
-            ("pull", f"f = {_num(v.f_high)}, з DBM", with_theta(cfg, "pull", v.f_high),
-             "DBM зменшує буфер до B_min, β ≈ β(f*)", lambda s, b: abs(s["beta"] - b["beta"]) < 0.01),
+            ("pull", f"f = {_num(v.f_low)}", with_theta(cfg, "pull", v.f_low),
+             "β < β(f*), Ī менше", lambda s, b: s["beta"] < b["beta"] and s["I_mean"] < b["I_mean"]),
             ("zero", "замовлення q = 0", cfg, "β = 0: початковий запас продано до T_w",
              lambda s, b: s["beta"] == 0.0),
         ]

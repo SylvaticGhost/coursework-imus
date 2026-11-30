@@ -1,4 +1,4 @@
-"""Calibration of the control parameter to the target fill rate, report (4.35).
+"""Calibration of the control parameter to the target fill rate, report (4.33).
 
     θ* = arg min Ī(θ)   subject to   β(θ) ≥ β*,   θ = k (push) or f (pull).
 
@@ -8,8 +8,8 @@ same `paths` may be given to both policies.
 
 `bisect_smallest` returns the *feasible* end of the final bracket, so β(θ*) ≥ β* holds even though
 the simulated β is monotone in θ only up to noise. If β* is already reached at the lower end of the
-range the result has status `LOWER_BOUND` (the root lies outside the admissible range of θ: k ≥ 0,
-f ≥ 1); it is reported, never extrapolated.
+range the result has status `LOWER_BOUND` (the root lies outside the admissible range of θ); it is
+reported, never extrapolated.
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ def bisect_smallest(response: Callable[[float], Evaluation], target: float, lo: 
 
 def calibrate(cfg: Config, policy: str, paths: list[InputPaths] | None = None, n_rep: int | None = None,
               lo: float | None = None, hi: float | None = None, tol: float | None = None) -> Calibration:
-    """θ* of (4.35) for `policy` ("push" or "pull") at β* = `cfg.horizon.beta_target`.
+    """θ* of (4.33) for `policy` ("push" or "pull") at β* = `cfg.horizon.beta_target`.
 
     Defaults come from `cfg.calibration`; `paths` (inputs of the replications) are built once when
     omitted. Push needs a, b, g to be set in `cfg`.

@@ -31,12 +31,12 @@ Two replenishment policies share one model and differ only in the control subsys
   Holt–Winters forecast (m = 52 weeks) and a safety factor **k**; a short CW stock is shared
   proportionally to the regional orders (4.25).
 * **pull** — Theory of Constraints: daily replenishment of regions up to buffer B, weekly for the CW
-  (R_c = 7 d), initial buffer B₀ = d_max · T_rep · **f**, Dynamic Buffer Management (±⅓ buffer by
-  red/green zone rules), CW stock shared by buffer penetration (4.31).
+  (R_c = 7 d), static buffer B = d_max · T_rep · **f** (Dynamic Buffer Management is not modelled,
+  report section 3.7), CW stock shared by buffer penetration (4.29).
 
-**Criteria** (over days T_w+1 … T): fill rate **β** (4.32) and mean on-hand inventory **Ī** of the
-network (4.33); in-transit inventory Ī_tr (4.34) is reported separately. The policies are compared
-at **equal service level**: k and f are calibrated by bisection so that β = β\* = 0.95 (4.35), then
+**Criteria** (over days T_w+1 … T): fill rate **β** (4.30) and mean on-hand inventory **Ī** of the
+network (4.31); in-transit inventory Ī_tr (4.32) is reported separately. The policies are compared
+at **equal service level**: k and f are calibrated by bisection so that β = β\* = 0.95 (4.33), then
 Ī is the response of a 2⁴ factorial experiment:
 
 | Factor | Meaning |
@@ -73,7 +73,7 @@ CLI `python -m src ...`). Re-run `pip install -e .` if you add a new sub-package
 | `make welch` | pilot runs, annual moving average, suggested warm-up → `outputs/welch.csv`, `welch.json` |
 | `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`); the 2⁴ design (`doe`) is chapter 7 and not written |
 | `make run` | `python -m src run`: both policies on common random numbers, n replications, 95 % confidence intervals → `outputs/run_summary.csv`; θ comes from `calibration.json`, or `--k` / `--f` |
-| `make figures` | `python -m src.plots`: Welch, calibration, trajectory and DBM figures (Ukrainian) from the data files into `figures/` |
+| `make figures` | `python -m src.plots`: Welch, calibration and trajectory figures (Ukrainian) from the data files into `figures/` |
 | `python -m src verify` | chapter 6: hand cases, mutations, invariant counts, limit cases, Little's law, monotonicity, number of replications, intervals → `outputs/verify_*.csv`, `verify.json`, `figures/fig6_2_monotonicity.png` (needs `calibration.json`; `--workers`, `--reps` = n₀, `--n`) |
 | `make test` | all tests (`pytest`); the checks are specified in [tests/TEST_PLAN.md](tests/TEST_PLAN.md) |
 
@@ -110,8 +110,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   ├── base.py              # abstract Policy
 │   │   ├── order_mean.py        # temporary "order the mean" policy (test fixture)
 │   │   ├── push.py              # s, S (4.22)–(4.24), proportional allocation (4.25)
-│   │   ├── pull.py              # B0 (4.26)–(4.27), q (4.28), allocation (4.31)
-│   │   └── dbm.py               # zones (4.29), counters, rule (4.30)
+│   │   └── pull.py              # static buffer B (4.26)–(4.27), q (4.28), allocation (4.29)
 │   ├── model/
 │   │   ├── phases.py            # intra-day phase offsets: ARRIVAL=0.0 … RECORD=0.9
 │   │   ├── nodes.py             # Warehouse, CentralWarehouse: on_hand, in_transit, IP
@@ -120,13 +119,13 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   └── invariants.py        # balance checks (4.15)–(4.16)
 │   ├── stats/
 │   │   ├── collector.py         # counters and integrals, reset at T_w
-│   │   ├── metrics.py           # β, β_i, Ī, Ī_tr (4.32)–(4.34) → Result
+│   │   ├── metrics.py           # β, β_i, Ī, Ī_tr (4.30)–(4.32) → Result
 │   │   └── recorder.py          # CSV daily_state / orders (off in mass runs)
 │   ├── run.py                   # simulate(...) -> Network, run_replication(...) -> Result
 │   ├── experiment/
 │   │   ├── policies.py          # registry push / pull, θ = k / f, `with_theta`, `make_policy`
 │   │   ├── replications.py      # n replications, multiprocessing, confidence intervals
-│   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.35), saved calibrations
+│   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.33), saved calibrations
 │   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7, not written)
 │   │   └── welch.py             # pilot runs, moving average, warm-up length (section 5.6)
 │   ├── plots.py                 # figures for chapters 5–7 as PNG (Ukrainian), `python -m src.plots`
@@ -136,7 +135,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   ├── test_generators.py       # means, σ, K-S for the distributions
 │   ├── test_deterministic.py    # constant demand and delivery → hand-computed trajectory
 │   ├── test_invariants.py       # marker balance on random runs
-│   ├── test_allocation.py       # CW shortage for (4.25) and (4.31)
+│   ├── test_allocation.py       # CW shortage for (4.25) and (4.29)
 │   └── test_limits.py           # limits: huge buffer → β→1, zero buffer → β→0
 ├── docs/                        # chapter 5 material for the report (Ukrainian): tables 5.1–5.3, Mermaid diagrams 5.1–5.4
 ├── outputs/                     # CSV and results (git-ignored)
@@ -154,7 +153,7 @@ All events of one day run in a fixed order, so a run is fully determined by its 
 |---|---|---|
 | `ARRIVAL` | 0.0 | shipments reach the CW and the regions |
 | `DEMAND` | 0.1 | daily demand, sales, lost sales |
-| `CONTROL` | 0.2 | forecast / s,S update (push) or DBM buffer review (pull) |
+| `CONTROL` | 0.2 | forecast / s,S update (push); nothing for pull (static buffer) |
 | `ORDER` | 0.3 | inventory review, order quantity q |
 | `ALLOCATE` | 0.4 | CW allocation x_i and dispatch to regions |
 | `RECORD` | 0.9 | end-of-day snapshot for the statistics |
@@ -171,7 +170,6 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | Tables 4.1, 4.4 | input and policy parameters | `config.py` | `Config`, `DemandParams`, `LeadTimeParams`, `DeliveryParams`, `PushParams`, `PullParams`, `HorizonParams`, `InitialStateParams` | ✅ |
 | (4.10) | E[L_c] | `config.py` | `LeadTimeParams.mean_L_c` | ✅ |
 | (4.26) | T_rep,i, T_rep,CW | `config.py` | `Config.T_rep_region`, `Config.T_rep_cw` | ✅ |
-| (4.30) | window W_i, W_CW | `config.py` | `Config.W_region`, `Config.W_cw` | ✅ |
 | (4.2)–(4.3) | μ_i(k), scaled s_m(κ) | `inputs/calendar.py` | `mu_path`, `scaled_indices`, `month_of_day` | ✅ |
 | (4.4)–(4.5) | NB demand via Gamma–Poisson | `inputs/demand.py` | `nb_params`, `sample_demand`, `demand_path` | ✅ |
 | (4.6) | L_c as a sum of stages (rounded up as a sum) | `inputs/leadtime.py` | `sample_Lc`, `sample_Lc_components` | ✅ |
@@ -192,20 +190,18 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (4.24) | order quantity q = S − IP if IP < s | `policies/push.py` | `Push.order_qty` | ✅ |
 | (4.25) | proportional allocation, rounded down | `policies/base.py`, `policies/push.py` | `proportional_floor`, `Push.allocate` | ✅ |
 | — | weekly forecast update from sales / regional orders (event 7) | `policies/push.py` | `Push.control_update` | ✅ |
-| (4.26)–(4.27) | B₀ = ⌈f·d_max·T_rep⌉ (2.3), B_min, d_max over a T_rep window | `policies/pull.py` | `d_max`, `buffer_sizes`, `Pull.init_node` | ✅ |
+| (4.26)–(4.27) | B = ⌈f·d_max·T_rep⌉ (2.3), d_max over a T_rep window | `policies/pull.py` | `d_max`, `buffer_size`, `Pull.init_node` | ✅ |
 | (4.28) | order quantity q = max(0, B − IP) | `policies/pull.py` | `Pull.order_qty` | ✅ |
-| (4.29) | zones (green / yellow / red); CW: buffer in hand B − A_CW(k) | `policies/dbm.py`, `policies/pull.py` | `BufferManager.zone`, `Zone`, `cw_allowance` | ✅ |
-| (4.30) | "too much red / green" rule, cool-down | `policies/dbm.py` | `BufferManager.update` (called by `Pull.control_update`) | ✅ |
-| (4.31) | allocation by buffer penetration | `policies/pull.py` | `Pull.allocate` | ✅ |
-| (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
+| (4.29) | allocation by buffer penetration | `policies/pull.py` | `Pull.allocate` | ✅ |
+| (4.30)–(4.32) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
 | (6.1) | Little's law for the in-transit stock | `experiment/verify.py` | `Verifier.little_table` | ✅ |
 | (6.2)–(6.3) | number of replications, confidence interval | `experiment/verify.py`, `experiment/replications.py` | `Verifier.replications_table`, `summarize` | ✅ |
-| (4.35) | calibration β(θ) = β\* by bisection, CRN, n replications | `experiment/calibrate.py` | `calibrate`, `evaluate`, `bisect_smallest`, `build_paths`; `CalibrationParams` in `config.py`; `save_calibrations`, `load_calibrations`, `apply_calibrations` | ✅ |
-| — | daily trace of a run (opt-in, no effect on results) | `stats/recorder.py` | `Recorder`; `Policy.snapshot` (pull: B, zone) | ✅ |
+| (4.33) | calibration β(θ) = β\* by bisection, CRN, n replications | `experiment/calibrate.py` | `calibrate`, `evaluate`, `bisect_smallest`, `build_paths`; `CalibrationParams` in `config.py`; `save_calibrations`, `load_calibrations`, `apply_calibrations` | ✅ |
+| — | daily trace of a run (opt-in, no effect on results) | `stats/recorder.py` | `Recorder`; `Policy.snapshot` (pull: B) | ✅ |
 | — | replications, t confidence intervals, workers | `experiment/replications.py` | `run_replications`, `Sample.summary`, `summarize`, `daily_network_on_hand` | ✅ |
 | section 1.2 | warm-up length by Welch's procedure | `experiment/welch.py` | `welch`, `moving_average`, `settling_day`, `recommended_warmup`; `WelchParams` in `config.py` | ✅ |
 | — | command line | `cli.py` | `tune-hw`, `welch`, `calibrate`, `run` (`check-inputs`) | ✅ |
-| — | chapter 5 figures (Ukrainian) | `plots.py` | `plot_welch`, `plot_calibration`, `plot_run`, `plot_dbm`, `make_figures` | ✅ |
+| — | chapter 5 figures (Ukrainian) | `plots.py` | `plot_welch`, `plot_calibration`, `plot_run`, `make_figures` | ✅ |
 
 ## Reproducibility
 
@@ -221,17 +217,17 @@ Implementation order (matches the weekly plan):
 
 1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
 2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
-3. [x] `forecast` + `push`, then `dbm` + `pull`
+3. [x] `forecast` + `push`, then `pull`
 4. [x] `cli`, `welch`, `recorder` (+ `replications`, plots); `doe` and `scenarios` belong to chapter 7
 5. [x] chapter 6: `experiment/cases.py`, `experiment/verify.py`, command `verify`, `tests/test_limits.py`,
-   `tests/test_verify.py`; invariant-check counters in `Network`; `PullParams.dbm_enabled` (verification switch)
+   `tests/test_verify.py`; invariant-check counters in `Network`
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
 `cli.py` with `check-inputs`. Step 2: `model/` (phases, nodes, processes, network, invariants),
 `stats/` (collector, metrics), `policies/order_mean.py`, `run.py`, `tests/test_deterministic.py`,
-`tests/test_invariants.py`. Step 3: `forecast/holt_winters.py`, `policies/push.py`, `policies/dbm.py`,
-`policies/pull.py`, `tests/test_forecast.py`, `tests/test_push.py`, `tests/test_dbm.py`,
+`tests/test_invariants.py`. Step 3: `forecast/holt_winters.py`, `policies/push.py`,
+`policies/pull.py`, `tests/test_forecast.py`, `tests/test_push.py`,
 `tests/test_pull.py`, `tests/test_allocation.py`. Step 4 (started): `experiment/calibrate.py`,
 `tests/test_calibrate.py`, `forecast/tune.py`, `tests/test_tune.py`. Step 4 (chapter 5 tooling):
 `stats/recorder.py`, `experiment/replications.py`, `experiment/welch.py`, `experiment/policies.py`, the
@@ -239,7 +235,7 @@ CLI commands `tune-hw`, `welch`, `calibrate`, `run`, the figures in `plots.py`, 
 `test_replications.py`, `test_welch.py`, `test_cli.py`.
 
 Welch's procedure (`experiment/welch.py`, `WelchParams`): `n_rep = 10` pilot replications (streams 2000 …)
-of each policy at k = 0, f = 1.2 (report section 5.6); output series = daily on-hand stock of the whole network; centred moving average
+of each policy at k = 0, f = 1 (report section 5.6); output series = daily on-hand stock of the whole network; centred moving average
 of width 365 days; the warm-up ends where the smoothed curve stays within ±10 % of the mean of its second
 half (10 % is above the slow noise of the 10-replication mean, which is about ±7 % for push). The result is a
 suggestion: `HorizonParams.T_w` stays 365. The reported day is the *centre* of the averaging window; the
@@ -257,23 +253,15 @@ regional orders q_i of the week (not the shipments); s and S are rounded separat
 although orders arrive after ⌈L_c⌉ (≈ 110.9 days on average; section 4.4 states the half-day gap is absorbed
 by the calibration of k); no clamping at 0.
 
-Pull rules (report section 4.5; `policies/pull.py`, `policies/dbm.py` docstrings): the zone (4.29) compares
-the stock on hand with the buffer; for the CW with the **buffer in hand** B_CW − A_CW(k), where
-A_CW(k) = ⌈d̂(k)·L̄_c⌉ is the expected pipeline and d̂(k) the mean network demand μ over the last
-n = round(L̄_c) = 110 days (`cw_allowance`, 88 880 … 110 018 units over the year). The allocation (4.31) ranks
-regions by (B − IP)/B (inventory position); d_max (4.27) for a fractional T_rep gives the last day of the window
-the weight T_rep − ⌊T_rep⌋ and treats the year as periodic; B_0 = ⌈f·d_max·T_rep⌉, B_min = ⌈d_max·T_rep⌉
-(no f), f ≥ 1 is enforced; the DBM counters keep counting during the W-day cool-down (only the change is
-suppressed); allocation ties go to the lower region index; the CW zone is evaluated every day although the CW
-orders weekly.
-**Resolved (30.11): CW zone.** With zones by the whole CW buffer, about 90 % of B_CW is in transit
-(T_rep,CW ≈ 117 d, mostly sea freight), so on-hand stock sat in the red zone and "too much red" fired every
-W_CW = 118 days until B_CW ≈ 275 000 (2.4× B_0): β ≈ 0.9998 and Ī ≈ 150–170 k for any f. With the buffer in
-hand (10 replications): f = 1.0 / 1.1 / 1.2 / 1.4 / 1.7 / 2.0 → β = 0.988 / 0.9985 / 0.992 / 0.990 / 0.993 /
-0.991, Ī ≈ 16.2 / 24.7 / 21.7 / 24.6 / 40.0 / 51.8 k. The CW buffer only shrinks now. **Still open:** β(f = 1)
-≈ 0.988 > β\* = 0.95, so (4.35) for pull ends at `LOWER_BOUND`, f\* = 1 (B_min = ⌈d_max·T_rep⌉ already
-covers peak demand); β(f) and Ī(f) are not monotone. Welch: pull at f = 1.2 settles only on day ≈ 1000
-(the CW buffer drops to B_min on day ≈ 605 after 2·W_CW green days), at f = 1 on day ≈ 200.
+Pull rules (report section 4.5; `policies/pull.py` docstring): every buffer is static, B = ⌈f·d_max·T_rep⌉;
+d_max (4.27) for a fractional T_rep gives the last day of the window the weight T_rep − ⌊T_rep⌋ and treats the
+year as periodic; f > 0 may be below 1 (d_max is the peak-window demand); the allocation (4.29) ranks regions by
+(B − IP)/B (inventory position), ties go to the lower region index.
+**DBM removed (30.11).** With Dynamic Buffer Management the "too much green" rule drove every buffer to the floor
+B_min = ⌈d_max·T_rep⌉ whatever f was, so β(f) was flat and not monotone (0.989–0.998) and (4.33) ended at the
+boundary f\* = 1 with β ≈ 0.989 ≠ β\* (the policies were not compared at equal service). Mean demand has no
+trend, so DBM had nothing to adapt to; the static buffer is its steady-state equivalent (report section 3.7).
+Now β(f) and Ī(f) increase strictly (figure 6.1), f\* ≈ 0.92, and Welch settles pull at f = 1 on day ≈ 211.
 
 Holt–Winters tuning (`forecast/tune.py`, command `tune-hw`):
 a, b, g minimise the mean squared one-step error of the weekly regional demand (same week alignment as push)
@@ -286,14 +274,13 @@ instead of sales (policy-independent, no circularity); the CW uses the same cons
 g = 0.048, stored as the defaults of `PushParams` (a test re-runs the tuning and compares).
 
 Calibration (`experiment/calibrate.py`, command `calibrate`):
-bisection on k ∈ [−1.5, 6] (push) or f ∈ [1, 4] (pull) for β\* = 0.95, same input paths for every iteration and
+bisection on k ∈ [−1.5, 6] (push) or f ∈ [0.5, 4] (pull) for β\* = 0.95, same input paths for every iteration and
 both policies, β and Ī averaged over n replications (`CalibrationParams.n_rep = 10`; (6.2)
-requires at most 6, report section 6.7). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
+requires at most 9, report section 6.7). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
 range the result has status `LOWER_BOUND` and is reported as such, never extrapolated. **Push:** with the
-tuned a, b, g, β ≈ 0.98 at k = 0, so the root of (4.35) is a *negative* safety factor, k\* ≈ −0.39 (10
+tuned a, b, g, β ≈ 0.98 at k = 0, so the root of (4.33) is a *negative* safety factor, k\* ≈ −0.39 (10
 replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (report section 4.6,
-allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** at
-the boundary: with the CW zone by the buffer in hand β ≈ 0.988 at f = 1 (see Pull rules).
+allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** f\* ≈ 0.921 (10 replications: β = 0.9502, Ī ≈ 10 200).
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

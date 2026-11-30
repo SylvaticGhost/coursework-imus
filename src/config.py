@@ -154,30 +154,13 @@ class PushParams:
 
 @dataclass(frozen=True)
 class PullParams:
-    """Pull policy (TOC / DBM)."""
+    """Pull policy (TOC buffers, static; DBM is not modelled, report section 3.7)."""
 
     f: float | None = None
-    theta_R: float = 0.5
-    k_G: int = 2
-    buffer_step: float = 1 / 3
-    W_min: int = 7
-    yellow_from: float = 1 / 3       # penetration ρ where the yellow zone starts (4.29)
-    red_from: float = 2 / 3          # penetration ρ where the red zone starts (4.29)
-    # Verification switch, not a model feature: False freezes every buffer at B_0 (zones are still
-    # classified). Used only for the limit case "large f → β → 1" of chapter 6.
-    dbm_enabled: bool = True
 
     def __post_init__(self) -> None:
-        if self.f is not None and self.f < 1.0:
-            raise ValueError("f: requires f >= 1 (2.3)")
-        if not 0.0 < self.yellow_from < self.red_from < 1.0:
-            raise ValueError("zones: requires 0 < yellow_from < red_from < 1")
-        if not 0.0 < self.theta_R <= 1.0:
-            raise ValueError("theta_R: requires 0 < θ_R <= 1")
-        if self.k_G < 1:
-            raise ValueError("k_G: requires k_G >= 1")
-        if not 0.0 < self.buffer_step < 1.0:
-            raise ValueError("buffer_step: requires 0 < step < 1")
+        if self.f is not None and self.f <= 0.0:
+            raise ValueError("f: requires f > 0 (2.3)")
 
 
 @dataclass(frozen=True)
@@ -234,10 +217,11 @@ class TuneParams:
 
 @dataclass(frozen=True)
 class CalibrationParams:
-    """Calibration of the control parameter to β* by bisection (4.35), `experiment/calibrate.py`.
+    """Calibration of the control parameter to β* by bisection (4.33), `experiment/calibrate.py`.
 
-    n_rep = 10: (6.2) on a pilot of 10 replications requires at most 6 (report section 6.7). The ranges bound the
-    bisection (report section 4.6). f ≥ 1 as in (2.3). k may be negative: with tuned a, b, g push already
+    n_rep = 10: (6.2) on a pilot of 10 replications requires at most 9 (report section 6.7). The ranges bound the
+    bisection (report section 4.6). f may be below 1: d_max (4.27) is the peak-window demand, so the
+    buffer at f = 1 already gives β ≈ 0.99 and β* = 0.95 needs f* ≈ 0.95. k may be negative: with tuned a, b, g push already
     gives β ≈ 0.98 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k* ≈ −0.4). Below
     k ≈ −2 the CW forecast of regional orders breaks down (`ForecastError`), hence the lower end −1.5.
     """
@@ -245,7 +229,7 @@ class CalibrationParams:
     n_rep: int = 10
     tol: float = 1e-3                          # width of the final bracket, in units of θ
     k_range: tuple[float, float] = (-1.5, 6.0)
-    f_range: tuple[float, float] = (1.0, 4.0)
+    f_range: tuple[float, float] = (0.5, 4.0)
 
     def __post_init__(self) -> None:
         if self.n_rep < 1:
@@ -268,7 +252,7 @@ class WelchParams:
     removes the annual season). The warm-up ends where the smoothed curve stays within `tol` (relative)
     of its long-run level, the mean of its second half. tol = 10 % is above the slow noise of the mean
     of 10 replications (the smoothed push curve wanders by about ±7 % because of the 110-day sea lead time).
-    The policies run at `k_mid`, `f_mid` (report section 5.6: k = 0, f = 1.2). The first `half_window`
+    The policies run at `k_mid`, `f_mid` (report section 5.6: k = 0, f = 1). The first `half_window`
     days use a symmetric window shortened to the available data; the last `half_window` days are not
     smoothed (section 5.6, after (5.1)).
     """
@@ -278,15 +262,15 @@ class WelchParams:
     half_window: int = 182
     tol: float = 0.10
     k_mid: float = 0.0
-    f_mid: float = 1.2
+    f_mid: float = 1.0
 
     def __post_init__(self) -> None:
         if self.n_rep < 1 or self.rep_offset < 0 or self.half_window < 1:
             raise ValueError("welch: requires n_rep >= 1, rep_offset >= 0, half_window >= 1")
         if self.tol <= 0:
             raise ValueError("welch: tol must be positive")
-        if self.f_mid < 1.0:
-            raise ValueError("welch: f_mid >= 1")
+        if self.f_mid <= 0.0:
+            raise ValueError("welch: f_mid > 0")
 
 
 @dataclass(frozen=True)
@@ -306,10 +290,11 @@ class VerifyParams:
     k_high: float = 6.0
     k_low: float = -1.5
     f_high: float = 4.0
+    f_low: float = 0.5
     sea_shift: float = 12.0          # high level of X2: route around Africa (+10–14 days)
     demand_scale: float = 2.0
     k_grid: tuple[float, ...] = (-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
-    f_grid: tuple[float, ...] = (1.0, 1.1, 1.2, 1.3, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0)
+    f_grid: tuple[float, ...] = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.4, 1.6, 2.0)
     n_Lc_samples: int = 1_000_000    # Monte Carlo sample for E[⌈L_c⌉] in Little's law (6.1)
     mutation_day: int = 100          # day on which the mutation tests break the bookkeeping
 
@@ -371,15 +356,6 @@ class Config:
     def T_rep_cw(self) -> float:
         """T_rep,CW = R_c + E[L_c] (4.26), ≈ 117 days."""
         return self.push.R_c + self.leadtime.mean_L_c
-
-    def W_region(self, i: int) -> int:
-        """W_i = max(⌈T_rep,i⌉, 7) (4.30)."""
-        return max(ceil(self.T_rep_region(i)), self.pull.W_min)
-
-    @property
-    def W_cw(self) -> int:
-        """W_CW = ⌈T_rep,CW⌉ (4.30)."""
-        return ceil(self.T_rep_cw)
 
 
 DEFAULT = Config()

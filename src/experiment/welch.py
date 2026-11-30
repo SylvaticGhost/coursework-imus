@@ -1,6 +1,6 @@
 """Welch's procedure for the length of the warm-up period (report section 1.2, chapter 5).
 
-Output series: the on-hand stock of the whole network at the end of day d (the integrand of Ī, (4.33)),
+Output series: the on-hand stock of the whole network at the end of day d (the integrand of Ī, (4.31)),
 averaged over n pilot replications, then smoothed with a centred moving average (Welch 1983): the value
 for day i uses days i−h … i+h, the window shrinks to i−min(i,h) … i+min(i,h) at the start, and values
 for the last h days do not exist. The warm-up ends where the smoothed curve stays inside a band of

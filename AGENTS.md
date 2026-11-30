@@ -7,7 +7,7 @@ See `README.md` for the project description, layout and the formula → function
 
 Python/SimPy discrete-event model of a two-level supply chain (1 central warehouse "CW" + 4 regional
 warehouses) used to compare a **push** policy ((R, s, S) + Holt–Winters forecast) with a **pull**
-policy (TOC buffers + Dynamic Buffer Management) at equal fill rate β\* = 0.95. It is the
+policy (TOC buffers, static; DBM is not modelled) at equal fill rate β\* = 0.95. It is the
 implementation part of a university coursework (IMUS, topic No. 21); the model must match the
 written formalization exactly.
 
@@ -16,7 +16,7 @@ written formalization exactly.
 The planning/report document (Google Docs, written in Ukrainian):
 <https://docs.google.com/document/d/1xho8qVYtzPs6NPwA7X37RPWqFiuil61P6LwbMLWpEk4/edit>
 
-* Formulas (4.1)–(4.35), Tables 4.1 and 4.4, and the event order in section 3.4 / 4.1 define the model.
+* Formulas (4.1)–(4.33), Tables 4.1 and 4.4, and the event order in section 3.4 / 4.1 define the model.
   If code and document disagree, do not silently pick one: tell the user.
 * Chapters 5–8 (implementation, verification, experiments, interpretation) are not written yet;
   they will be derived from this repository.
@@ -79,7 +79,7 @@ use forward-slash-safe paths.
 
 `tests/` mirrors chapter 6 of the report ("verification"): generators (mean, σ, K-S),
 deterministic hand-computed trajectory, balance invariants on random runs, CW-shortage allocation
-for (4.25) and (4.31), and limit cases (huge buffer → β→1, zero buffer → β→0). Write the test with
+for (4.25) and (4.29), and limit cases (huge buffer → β→1, zero buffer → β→0). Write the test with
 the module it covers. Known anchors: E[L_c] ≈ 110.4 d, σ[L_c] ≈ 7.3 d, T_rep,CW ≈ 117.4 d,
 E[L_r] = 1 d (1.5 d South Florida), NB demand with E = μ_i(k), σ = 0.3·μ_i(k).
 
@@ -92,7 +92,7 @@ reveals that the document and the code disagree, record it in the plan's notes a
 
 1. `config` → `rng` → `inputs/*` + `test_generators`
 2. `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
-3. `forecast` + `push`, then `dbm` + `pull`
+3. `forecast` + `push`, then `pull`
 4. `cli`, `welch`, `recorder`
 
 Follow this order; do not build later pieces ahead of their dependencies. Check README *Status*

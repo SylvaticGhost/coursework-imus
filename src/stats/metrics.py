@@ -1,4 +1,4 @@
-"""Performance criteria (4.32)–(4.34) computed from a finished run."""
+"""Performance criteria (4.30)–(4.32) computed from a finished run."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ NAN = float("nan")
 
 @dataclass(frozen=True)
 class Result:
-    beta: float                       # fill rate of the network (4.32)
-    beta_region: tuple[float, ...]    # β_i (4.32)
-    I_mean: float                     # mean on-hand inventory of the network (4.33)
+    beta: float                       # fill rate of the network (4.30)
+    beta_region: tuple[float, ...]    # β_i (4.30)
+    I_mean: float                     # mean on-hand inventory of the network (4.31)
     I_cw: float                       # mean on-hand inventory of the CW
     I_region: tuple[float, ...]       # mean on-hand inventory of each region
-    I_tr: float                       # mean in-transit inventory (4.34), reported separately
+    I_tr: float                       # mean in-transit inventory (4.32), reported separately
     lost: int                         # lost demand over K, units
     demand: int                       # total demand over K, units
     n_orders_cw: int                  # CW orders with q > 0 over K

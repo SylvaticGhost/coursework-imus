@@ -54,12 +54,12 @@ class Recorder:
     # -- derived series ---------------------------------------------------------------------
     @property
     def on_hand_network(self) -> np.ndarray:
-        """Σ M_k(P_stock) of the CW and all regions, the integrand of Ī (4.33)."""
+        """Σ M_k(P_stock) of the CW and all regions, the integrand of Ī (4.31)."""
         return self.on_hand_cw + self.on_hand.sum(axis=0)
 
     @property
     def in_transit_network(self) -> np.ndarray:
-        """In-transit stock of the network, the integrand of Ī_tr (4.34)."""
+        """In-transit stock of the network, the integrand of Ī_tr (4.32)."""
         return self.in_transit_cw + self.in_transit.sum(axis=0)
 
     def columns(self) -> dict[str, np.ndarray]:

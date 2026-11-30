@@ -61,7 +61,7 @@ def plot_input_checks(rows, outdir: Path, bins: int) -> list[Path]:
 
 
 # -- chapter 5: warm-up, calibration, trajectories ------------------------------------------------
-POLICY_LABEL = {"push": "Push (R, s, S)", "pull": "Pull (TOC/DBM)"}
+POLICY_LABEL = {"push": "Push (R, s, S)", "pull": "Pull (TOC)"}
 POLICY_COLOR = {"push": HIST_COLOR, "pull": THEORY_COLOR}
 TALL_SIZE = (6.0, 5.4)
 
@@ -141,19 +141,6 @@ def plot_run(daily: dict[str, dict[str, np.ndarray]], T_w: int, outdir: Path) ->
     return [_finish(fig, axes, outdir / "run_trajectories.png")]
 
 
-def plot_dbm(cols: dict[str, np.ndarray], outdir: Path, region: int = 0) -> list[Path]:
-    """Pull: buffer B(t) and on-hand stock of the CW and of one region (dynamic buffer management)."""
-    fig, axes = plt.subplots(2, 1, figsize=TALL_SIZE, sharex=True)
-    for ax, label, suffix in ((axes[0], "ЦС", "cw"), (axes[1], f"регіон {region + 1}", f"r{region}")):
-        ax.plot(cols[f"B_{suffix}"], color=THEORY_COLOR, linewidth=1.2, label="буфер B")
-        ax.plot(cols[f"on_hand_{suffix}"], color=HIST_COLOR, linewidth=0.8, label="запас у наявності")
-        ax.set_ylabel("од.")
-        ax.set_title(label, fontsize=10)
-        ax.legend(frameon=False, fontsize=8)
-    axes[1].set_xlabel("доба")
-    return [_finish(fig, axes, outdir / "dbm_buffers.png")]
-
-
 # -- regenerate every chapter-5 figure from the data files of `python -m src ...` -----------------
 def plot_monotonicity(data, outdir: Path) -> Path:
     """Figure 6.2: β(θ) and Ī(θ) with 95 % confidence intervals for push (θ = k) and pull (θ = f).
@@ -213,8 +200,6 @@ def make_figures(outputs: Path, figures: Path, T_w: int, half_window: int, targe
              if (outputs / f"daily_state_{n}.csv").exists()}
     if daily:
         written += plot_run(daily, T_w, figures)
-    if "pull" in daily and "B_cw" in daily["pull"]:
-        written += plot_dbm(daily["pull"], figures)
     return written
 
 
