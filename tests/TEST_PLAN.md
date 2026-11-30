@@ -185,14 +185,31 @@ Push and the temporary order-mean policy share `proportional_floor` and are both
 | 4 | Pull, ties and zero stock | ties go to the lower region index; x = 0 when the CW is empty | ✅ `test_pull_ties_and_empty_cw` |
 | 5 | All rules | satisfy (4.14) on random inputs (integer, 0 ≤ x ≤ q, Σx ≤ stock; pull ships the whole stock on shortage) | ✅ `test_allocation_satisfies_the_cw_constraint` |
 
-## `tests/test_limits.py` — limiting cases
+## `tests/test_limits.py` — limit cases (chapter 6)
 
-| # | Checked | Expected | Status |
-|---|---|---|---|
-| 1 | Very large buffer / safety factor (pull f → ∞, push k → ∞) | β → 1 | ⬜ |
-| 2 | Zero buffer / no replenishment after the initial stock | β → 0 once the initial stock is sold | ⬜ |
-| 3 | β and Ī are non-decreasing in the control parameter (k or f) on common random numbers | holds (basis for bisection in (4.35)); push β only is covered by a first sanity check in `test_push.py` row 7 | ⬜ |
-| 4 | Common random numbers | both policies in one replication consume identical demand and delivery paths | ⬜ |
+Full horizon, 2–3 replications from the verification streams (`VerifyParams.rep_offset = 3000`), push k = 0,
+pull f = 1 unless stated. The report table 6.5 (`verify`) runs the same cases with n₀ = 10 replications.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Very large safety factor / buffer (push k = 6; pull f = 4 with DBM switched off) | β > 0.999 | `test_large_safety_stock_or_buffer_gives_full_service` | ✅ |
+| 2 | No replenishment (order-mean with scale 0) | β = 0 over K (the initial stock is sold before T_w), lost = demand, Ī_tr = 0 | `test_no_replenishment_gives_zero_service` | ✅ |
+| 3 | β and Ī increase with k on common random numbers (push, k = −1.5, −0.5, 0.5, 1.5) | strictly increasing means | `test_push_criteria_grow_with_k_on_common_random_numbers` | ✅ |
+| 4 | Common random numbers at the model level | push and pull of one replication read identical demand, L_c, L_r, initial pipeline; equal demand totals | `test_both_policies_consume_the_same_inputs` | ✅ |
+| 5 | Little's law (6.1) | Ī_tr within 2 % of λ·E[⌈L_c⌉] + Σ λ_i·E[L_r,i] (λ_i = sales per day over K) | `test_littles_law_for_the_in_transit_stock` | ✅ |
+| 6 | DBM verification switch (`PullParams.dbm_enabled = False`) | every buffer stays at B_0 for the whole run | `test_dbm_switch_freezes_the_buffers` | ✅ |
+
+Notes: pull is **not** monotone in f (figure 6.2): DBM moves every buffer towards B_min whatever B_0 is, so f only
+shapes the transient (at f = 4 the CW buffer first grows to 618 344, then shrinks six times to B_min by day ≈ 1283).
+Hence no monotonicity test for pull, and the limit "large f → β → 1" is checked with DBM switched off.
+
+## `tests/test_verify.py` — report tables of chapter 6
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | Tables 6.2 (trajectory, criteria) and 6.3 (rules) from `src/experiment/cases.py` | every row "так" (expected = obtained) | `test_hand_tables_match` | ✅ |
+| 2 | Mutations (phantom unit, hidden demand, hidden CW order, over-allocation on day 101) | each caught by the run-time checker on that day | `test_every_mutation_is_caught_on_its_day` | ✅ |
+| 3 | Table 6.4 counts | runs × T daily checks, > 0 allocation checks, 0 violations; cached runs not counted twice | `test_invariant_table_counts_every_check` | ✅ |
 
 ## `tests/test_calibrate.py` — calibration (4.35) (step 4)
 
@@ -289,7 +306,10 @@ With zones by on-hand stock pull needs ≈ 390 days to settle (the CW buffer rat
 
 ## Mapping to the report
 
-Chapter 6 reports: the input check table (`check-inputs`, rows 1–12 above), the hand-computed
-trajectory (`test_deterministic`), invariant checks over many runs (`test_invariants`), allocation
-cases and limit cases. Report-facing tables and figures are generated in Ukrainian; the tests and
-this plan stay in English.
+Chapter 6 tables are produced by `python -m src verify` (needs `outputs/calibration.json`) into
+`outputs/verify_*.csv` with Ukrainian headers, plus `figures/fig6_2_monotonicity.png`:
+6.1 input check (`check-inputs`), 6.2 hand trajectory and criteria (`cases.DET_*`), 6.3 control rules
+(`cases`), 6.4 invariant checks of every verification run and mutations, 6.5 limit cases, Little's law (6.1),
+monotonicity (figure 6.2), number of replications (6.2), confidence intervals (6.3). The hand values live in
+`src/experiment/cases.py` and are shared with `test_deterministic` and `test_verify`. Tests and this plan stay
+in English.

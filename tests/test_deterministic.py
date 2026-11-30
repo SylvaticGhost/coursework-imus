@@ -3,7 +3,7 @@
 Constant demand D = (12, 20, 30, 40) per day, constant delivery times (L_r = 2 days to region 0,
 1 day to the others), constant L_c = 5, "order the mean" policy, T = 20, T_w = 8. The expected
 tables below were worked out by hand (and cross-checked with an independent day-by-day loop that
-shares no code with the model); they are literals here, not produced by the model.
+shares no code with the model); they are literals in `src/experiment/cases.py` (shared with `python -m src verify`), not produced by the model.
 
 Initial state: regions hold 2 days of demand (24, 40, 60, 80), the CW 1.5 days (153); the initial
 pipeline holds one batch of 7·102 = 714 units arriving on day 3 (a second residual of −4 means "already
@@ -15,80 +15,11 @@ allocates proportionally, ⌊q_i·51/102⌋ = (6, 10, 15, 20); day 2 the CW is e
 the pipeline batch arrives on day 3.
 """
 
-from dataclasses import replace
-
 import numpy as np
-import simpy
 
-from src.config import DEFAULT, HorizonParams, InitialStateParams
-from src.inputs.calendar import mu_path
-from src.inputs.paths import InputPaths
-from src.model.network import build_network
-from src.policies.order_mean import OrderMean
+from src.experiment.cases import (DET_EXPECTED as EXPECTED, DET_T as T, DET_T_W as T_W,
+                                  det_trace as _trace)
 from src.stats.metrics import compute
-
-MU = (12.0, 20.0, 30.0, 40.0)
-T, T_W = 20, 8
-L_R = (2, 1, 1, 1)
-L_C = 5
-
-# End-of-day state, days 0..19: (CW on hand, CW in transit, region 0 on hand, region 0 in transit,
-# region 0 cumulative sales, region 0 cumulative lost).
-EXPECTED = [
-    (51, 1428, 12, 12, 12, 0),
-    (0, 1428, 0, 18, 24, 0),
-    (0, 1428, 0, 6, 36, 0),
-    (612, 714, 0, 12, 42, 6),
-    (510, 714, 0, 24, 42, 18),
-    (1122, 0, 0, 24, 54, 18),
-    (1020, 0, 0, 24, 66, 18),
-    (918, 714, 0, 24, 78, 18),
-    (816, 714, 0, 24, 90, 18),
-    (714, 714, 0, 24, 102, 18),
-    (612, 714, 0, 24, 114, 18),
-    (510, 714, 0, 24, 126, 18),
-    (1122, 0, 0, 24, 138, 18),
-    (1020, 0, 0, 24, 150, 18),
-    (918, 612, 0, 24, 162, 18),
-    (816, 612, 0, 24, 174, 18),
-    (714, 612, 0, 24, 186, 18),
-    (612, 612, 0, 24, 198, 18),
-    (510, 612, 0, 24, 210, 18),
-    (1020, 0, 0, 24, 222, 18),
-]
-
-
-def _setup():
-    cfg = replace(DEFAULT,
-                  demand=replace(DEFAULT.demand, mu=MU, kappa=0.0),
-                  horizon=HorizonParams(T=T, T_w=T_W),
-                  initial=InitialStateParams(region_cover_days=2.0, cw_cover_days=1.5))
-    mu = mu_path(MU, cfg.demand.s_m, 0.0, T)
-    paths = InputPaths(
-        mu=mu,
-        demand=np.rint(mu).astype(np.int64),
-        Lc=np.full(-(-T // cfg.R_c), L_C, dtype=np.int64),
-        Lr=np.tile(np.array(L_R, dtype=np.int64)[:, None], (1, T)),
-        init_residual=np.array([3, -4], dtype=np.int64),
-    )
-    return cfg, paths
-
-
-def _trace():
-    """Step the model day by day (just after RECORD) and read the nodes."""
-    cfg, paths = _setup()
-    env = simpy.Environment()
-    net = build_network(env, cfg, OrderMean(cfg), paths)
-    rows = []
-    for d in range(T):
-        env.run(until=d + 0.95)
-        r0 = net.regions[0]
-        rows.append((net.cw.on_hand, net.cw.in_transit, r0.on_hand, r0.in_transit,
-                     r0.sales, r0.lost))
-        assert net.cw.IP == net.cw.on_hand + net.cw.in_transit            # (4.13)
-        assert r0.IP == r0.on_hand + r0.in_transit                        # (4.12)
-    env.run(until=T)
-    return net, rows
 
 
 # 1 ------------------------------------------------------------------------------------------

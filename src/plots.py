@@ -155,6 +155,28 @@ def plot_dbm(cols: dict[str, np.ndarray], outdir: Path, region: int = 0) -> list
 
 
 # -- regenerate every chapter-5 figure from the data files of `python -m src ...` -----------------
+def plot_monotonicity(data, outdir: Path) -> Path:
+    """Figure 6.2: β(θ) and Ī(θ) with 95 % confidence intervals for push (θ = k) and pull (θ = f).
+
+    `data[policy]` is a list of (θ, Summary of β, Summary of Ī).
+    """
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.6))
+    for col, (policy, symbol) in enumerate((("push", "k"), ("pull", "f"))):
+        pts = data[policy]
+        theta = np.array([p[0] for p in pts])
+        for row, (idx, label, scale) in enumerate(((1, "β", 1.0), (2, "Ī, тис. од.", 1e-3))):
+            mean = np.array([p[idx].mean for p in pts]) * scale
+            half = np.nan_to_num(np.array([p[idx].half_width for p in pts])) * scale
+            ax = axes[row, col]
+            ax.errorbar(theta, mean, yerr=half, marker="o", ms=3, capsize=2, color=POLICY_COLOR[policy])
+            ax.set_xlabel(symbol)
+            ax.set_ylabel(label)
+            if row == 0:
+                ax.set_title(POLICY_LABEL[policy])
+            ax.grid(alpha=0.3)
+    return _finish(fig, axes.ravel(), outdir / "fig6_2_monotonicity.png")
+
+
 def read_columns(path: Path) -> dict[str, np.ndarray]:
     """CSV with a header row -> {column: float array}; empty cells become NaN."""
     import csv

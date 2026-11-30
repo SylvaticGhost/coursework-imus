@@ -5,6 +5,7 @@ tune-hw        Holt–Winters constants a, b, g (forecast/tune.py)
 welch          warm-up length by Welch's procedure (experiment/welch.py)
 calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (4.35))
 run            both policies on common random numbers, criteria with confidence intervals
+verify         chapter 6: hand cases, invariants, limit cases, Little's law, monotonicity, n
 
 Machine-readable files in `outputs/` have English headers; the tables meant for the report
 (`run_summary.csv`, `calibration_table.csv`) have Ukrainian headers. `doe` comes with chapter 7.
@@ -229,6 +230,53 @@ def run_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def verify_cmd(args: argparse.Namespace) -> int:
+    from .experiment.calibrate import apply_calibrations, load_calibrations
+    from .experiment.verify import Verifier
+    from .plots import plot_monotonicity
+
+    cfg = _config(args)
+    saved_path = args.calibration or args.out / CALIBRATION_JSON
+    if not saved_path.exists():
+        print(f"{saved_path} not found: run `calibrate` first", file=sys.stderr)
+        return 2
+    cfg = apply_calibrations(cfg, load_calibrations(saved_path))
+    if args.reps is not None:
+        cfg = replace(cfg, verify=replace(cfg.verify, n0=args.reps))
+    v = Verifier(cfg, workers=args.workers)
+    out = args.out
+    tables = {}
+    tables["verify_6_2_trajectory.csv"] = v.deterministic_table()
+    tables["verify_6_2_criteria.csv"] = v.criteria_table()
+    tables["verify_6_3_rules.csv"] = v.rules_table()
+    tables["verify_6_4_mutations.csv"] = v.mutation_table()
+    tables["verify_6_6_limits.csv"] = v.limits_table()
+    h, rows, E_ceil = v.little_table()
+    tables["verify_6_7_little.csv"] = (h, rows)
+    h, rows, data = v.monotonicity()
+    tables["verify_fig6_2_monotonicity.csv"] = (h, rows)
+    h, rows, n_req, crn = v.replications_table()
+    tables["verify_6_8_replications.csv"] = (h, rows)
+    n = max(n_req, cfg.verify.n0) if args.n is None else args.n
+    tables["verify_6_9_intervals.csv"] = v.intervals_table(n)
+    tables["verify_6_5_invariants.csv"] = v.invariants_table()
+    for name, (header, rows) in tables.items():
+        _write_csv(out / name, header, rows, encoding="utf-8-sig")
+    fig = plot_monotonicity(data, args.figures)
+    summary = {"n_required": n_req, "n_used": n, "E_ceil_Lc": E_ceil, "crn": crn,
+               "theta": {"push": cfg.push.k, "pull": cfg.pull.f},
+               "mismatches": [name for name, (_, rows) in tables.items()
+                              if any(row and row[-1] == "НІ" for row in rows)]}
+    (out / "verify.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(tables)} tables in {out}/verify_*.csv, figure {fig}")
+    print(f"replications: n = {n_req} required by (6.2), {n} used; CRN: rho = {crn['rho']:.3f}, "
+          f"var(paired) / var(independent) = {crn['var_paired'] / crn['var_independent']:.3f}")
+    if summary["mismatches"]:
+        print("mismatches in: " + ", ".join(summary["mismatches"]), file=sys.stderr)
+        return 1
+    return 0
+
+
 # -- parser ----------------------------------------------------------------------------------------
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m src")
@@ -270,6 +318,14 @@ def _parser() -> argparse.ArgumentParser:
                    help=f"calibration file (default: <out>/{CALIBRATION_JSON})")
     p.add_argument("--trace", action="store_true", help="also write the daily state of replication 0")
     p.set_defaults(func=run_cmd)
+
+    p = sub.add_parser("verify", parents=[common, horizon],
+                       help="chapter 6 tables and figure 6.2 -> outputs/verify_*.csv, figures/fig6_2_monotonicity.png")
+    p.add_argument("--n", type=int, default=None,
+                   help="replications for the confidence intervals (default: n required by (6.2))")
+    p.add_argument("--calibration", type=Path, default=None,
+                   help=f"calibration file (default: <out>/{CALIBRATION_JSON})")
+    p.set_defaults(func=verify_cmd)
     return parser
 
 

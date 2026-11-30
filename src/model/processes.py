@@ -59,9 +59,12 @@ def allocate(net):
         yield wait_until(net.env, d, ALLOCATE)
         if not net.orders:
             continue
+        if sum(net.orders.values()) > cw.on_hand:
+            net.n_shortage_days += 1
         x = net.policy.allocate(dict(net.orders), cw.on_hand, net.regions)
         if net.check:
             check_allocation(net.orders, x, cw.on_hand)
+            net.n_allocation_checks += 1
         for i in net.orders:
             xi = int(x.get(i, 0))
             if xi > 0:
@@ -76,6 +79,7 @@ def record(net):
         yield wait_until(net.env, d, RECORD)
         if net.check:
             check_daily(net)
+            net.n_daily_checks += 1
         net.collector.record(d)
         if net.recorder is not None:
             net.recorder.record(net, d)

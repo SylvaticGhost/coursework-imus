@@ -74,6 +74,7 @@ CLI `python -m src ...`). Re-run `pip install -e .` if you add a new sub-package
 | `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`); the 2⁴ design (`doe`) is chapter 7 and not written |
 | `make run` | `python -m src run`: both policies on common random numbers, n replications, 95 % confidence intervals → `outputs/run_summary.csv`; θ comes from `calibration.json`, or `--k` / `--f` |
 | `make figures` | `python -m src.plots`: Welch, calibration, trajectory and DBM figures (Ukrainian) from the data files into `figures/` |
+| `python -m src verify` | chapter 6: hand cases, mutations, invariant counts, limit cases, Little's law, monotonicity, number of replications, intervals → `outputs/verify_*.csv`, `verify.json`, `figures/fig6_2_monotonicity.png` (needs `calibration.json`; `--workers`, `--reps` = n₀, `--n`) |
 | `make test` | all tests (`pytest`); the checks are specified in [tests/TEST_PLAN.md](tests/TEST_PLAN.md) |
 
 Order for chapter 5: `tune-hw` → `welch` → `calibrate` → `run --trace` → `figures`. Common options:
@@ -197,6 +198,8 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (4.30) | "too much red / green" rule, cool-down | `policies/dbm.py` | `BufferManager.update` (called by `Pull.control_update`) | ✅ |
 | (4.31) | allocation by buffer penetration | `policies/pull.py` | `Pull.allocate` | ✅ |
 | (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
+| (6.1) | Little's law for the in-transit stock | `experiment/verify.py` | `Verifier.little_table` | ✅ |
+| (6.2)–(6.3) | number of replications, confidence interval | `experiment/verify.py`, `experiment/replications.py` | `Verifier.replications_table`, `summarize` | ✅ |
 | (4.35) | calibration β(θ) = β\* by bisection, CRN, n replications | `experiment/calibrate.py` | `calibrate`, `evaluate`, `bisect_smallest`, `build_paths`; `CalibrationParams` in `config.py`; `save_calibrations`, `load_calibrations`, `apply_calibrations` | ✅ |
 | — | daily trace of a run (opt-in, no effect on results) | `stats/recorder.py` | `Recorder`; `Policy.snapshot` (pull: B, zone) | ✅ |
 | — | replications, t confidence intervals, workers | `experiment/replications.py` | `run_replications`, `Sample.summary`, `summarize`, `daily_network_on_hand` | ✅ |
@@ -220,6 +223,8 @@ Implementation order (matches the weekly plan):
 2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
 3. [x] `forecast` + `push`, then `dbm` + `pull`
 4. [x] `cli`, `welch`, `recorder` (+ `replications`, plots); `doe` and `scenarios` belong to chapter 7
+5. [x] chapter 6: `experiment/cases.py`, `experiment/verify.py`, command `verify`, `tests/test_limits.py`,
+   `tests/test_verify.py`; invariant-check counters in `Network`; `PullParams.dbm_enabled` (verification switch)
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
@@ -282,8 +287,8 @@ g = 0.048, stored as the defaults of `PushParams` (a test re-runs the tuning and
 
 Calibration (`experiment/calibrate.py`, command `calibrate`):
 bisection on k ∈ [−1.5, 6] (push) or f ∈ [1, 4] (pull) for β\* = 0.95, same input paths for every iteration and
-both policies, β and Ī averaged over n replications (`CalibrationParams.n_rep = 10`, a placeholder until
-chapter 6). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
+both policies, β and Ī averaged over n replications (`CalibrationParams.n_rep = 10`; (6.2)
+requires at most 6, report section 6.7). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
 range the result has status `LOWER_BOUND` and is reported as such, never extrapolated. **Push:** with the
 tuned a, b, g, β ≈ 0.98 at k = 0, so the root of (4.35) is a *negative* safety factor, k\* ≈ −0.39 (10
 replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (report section 4.6,

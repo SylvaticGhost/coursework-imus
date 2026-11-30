@@ -54,6 +54,7 @@ class BufferManager:
         self._step = _exact(pull.buffer_step)
         self._theta_R = _exact(pull.theta_R)
         self._k_G = pull.k_G
+        self._enabled = pull.dbm_enabled
         self._red_days: deque[bool] = deque(maxlen=W)      # red flag of each of the last W days
         self.n_G = 0                                       # consecutive green days
         self._cooldown = 0                                 # days left in which B cannot change
@@ -84,6 +85,8 @@ class BufferManager:
         zone = self.zone(on_hand, allowance)
         self._red_days.append(zone is Zone.RED)
         self.n_G = self.n_G + 1 if zone is Zone.GREEN else 0
+        if not self._enabled:
+            return zone
         if self._cooldown > 0:
             self._cooldown -= 1
             return zone

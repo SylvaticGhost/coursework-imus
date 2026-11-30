@@ -163,6 +163,9 @@ class PullParams:
     W_min: int = 7
     yellow_from: float = 1 / 3       # penetration ρ where the yellow zone starts (4.29)
     red_from: float = 2 / 3          # penetration ρ where the red zone starts (4.29)
+    # Verification switch, not a model feature: False freezes every buffer at B_0 (zones are still
+    # classified). Used only for the limit case "large f → β → 1" of chapter 6.
+    dbm_enabled: bool = True
 
     def __post_init__(self) -> None:
         if self.f is not None and self.f < 1.0:
@@ -233,7 +236,7 @@ class TuneParams:
 class CalibrationParams:
     """Calibration of the control parameter to β* by bisection (4.35), `experiment/calibrate.py`.
 
-    n_rep is a placeholder until chapter 6 fixes the number of replications. The ranges bound the
+    n_rep = 10: (6.2) on a pilot of 10 replications requires at most 6 (report section 6.7). The ranges bound the
     bisection (report section 4.6). f ≥ 1 as in (2.3). k may be negative: with tuned a, b, g push already
     gives β ≈ 0.98 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k* ≈ −0.4). Below
     k ≈ −2 the CW forecast of regional orders breaks down (`ForecastError`), hence the lower end −1.5.
@@ -287,6 +290,37 @@ class WelchParams:
 
 
 @dataclass(frozen=True)
+class VerifyParams:
+    """Verification runs of chapter 6 (`experiment/verify.py`, command `verify`).
+
+    Replications use their own stream numbers (`rep_offset` …, disjoint from calibration 0+, tuning 1000+
+    and Welch 2000+). The pilot of `n0` replications gives the number of replications (6.2) for the
+    precision `eps_beta` (absolute, β) and `eps_rel` (relative, Ī and Ī_tr). Limit cases move one input
+    or control parameter at a time; `k_grid` / `f_grid` are the points of the monotonicity check.
+    """
+
+    rep_offset: int = 3000
+    n0: int = 10
+    eps_beta: float = 0.005
+    eps_rel: float = 0.03
+    k_high: float = 6.0
+    k_low: float = -1.5
+    f_high: float = 4.0
+    sea_shift: float = 12.0          # high level of X2: route around Africa (+10–14 days)
+    demand_scale: float = 2.0
+    k_grid: tuple[float, ...] = (-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
+    f_grid: tuple[float, ...] = (1.0, 1.1, 1.2, 1.3, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0)
+    n_Lc_samples: int = 1_000_000    # Monte Carlo sample for E[⌈L_c⌉] in Little's law (6.1)
+    mutation_day: int = 100          # day on which the mutation tests break the bookkeeping
+
+    def __post_init__(self) -> None:
+        if self.n0 < 2 or self.rep_offset < 0:
+            raise ValueError("verify: requires n0 >= 2 and rep_offset >= 0")
+        if self.eps_beta <= 0 or self.eps_rel <= 0:
+            raise ValueError("verify: precisions must be positive")
+
+
+@dataclass(frozen=True)
 class RandomParams:
     """Random number generation (rng.py). base_seed is a free choice, fixed for reproducibility."""
 
@@ -316,6 +350,7 @@ class Config:
     calibration: CalibrationParams = field(default_factory=CalibrationParams)
     tune: TuneParams = field(default_factory=TuneParams)
     welch: WelchParams = field(default_factory=WelchParams)
+    verify: VerifyParams = field(default_factory=VerifyParams)
     random: RandomParams = field(default_factory=RandomParams)
     check: CheckParams = field(default_factory=CheckParams)
 

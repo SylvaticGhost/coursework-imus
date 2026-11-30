@@ -28,6 +28,9 @@ class Network:
     W0: int                                  # all goods in the network at t = 0 (4.16)
     check: bool = True                       # run-time balance checks (4.14)–(4.16)
     orders: dict[int, int] = field(default_factory=dict)   # regional orders of the current day
+    n_daily_checks: int = 0                  # end-of-day balance checks (4.15)–(4.16) passed
+    n_allocation_checks: int = 0             # allocation checks (4.14) passed
+    n_shortage_days: int = 0                 # days with Σ q_i > CW stock (the allocation rule decides)
     recorder: Recorder | None = None         # opt-in daily trace, never changes the run
 
 
