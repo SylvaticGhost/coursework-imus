@@ -2,8 +2,8 @@
 
 Factors (coded −1 / +1, `DoeParams`): X1 policy (−1 push, +1 pull), X2 spread of the sea transit,
 X3 seasonality amplitude κ. In each of the four (X2, X3) points both policies are calibrated to
-β* by bisection (4.33) on the same input paths (replications 0 … n − 1, common random numbers), and
-the response y = Ī (4.31) at θ* is estimated on n further replications (`DoeParams.rep_offset` …),
+β* by bisection (4.30) on the same input paths (replications 0 … n − 1, common random numbers), and
+the response y = Ī (4.28) at θ* is estimated on n further replications (`DoeParams.rep_offset` …),
 again the same for both policies. Rows are in the standard (Yates) order: x1 changes fastest.
 
 Statistical processing (report section 7.4):
@@ -58,7 +58,7 @@ class PointRun:
     spread: float                    # natural value of X2, c
     kappa: float                     # natural value of X3, κ
     parameter: str                   # "k" or "f"
-    theta: float                     # θ* of (4.33)
+    theta: float                     # θ* of (4.30)
     status: str
     beta_cal: float                  # β(θ*) on the calibration replications
     n_evals: int                     # evaluations made by the bisection

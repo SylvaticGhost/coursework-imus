@@ -20,30 +20,29 @@ ORDER 0,3; ALLOCATE 0,4; RECORD 0,9 (`src/model/phases.py`).
 | P_пер,ЦС | Таймер перегляду ЦС | Умова `d % R_c == 0` у процесі `order` | `model/processes.py` |
 | P_зам,ЦС | Замовлення ЦС виробникам, од. | Локальна змінна `q` у `order`, що передається в `CentralWarehouse.order(q)`; сумарно `CentralWarehouse.ordered` (Q_ЦС(t)), число замовлень `n_orders` | `model/processes.py`, `model/nodes.py` |
 | P_зап,ЦС | Запас ЦС у наявності, од. | `CentralWarehouse.on_hand`; початкове значення `initial` = I_0,ЦС | `model/nodes.py` |
-| P_т,i | Таймер підмережі керування | Процес `control`: щодоби викликає `policy.control_update(вузол, d)`; push сам відсіює доби, не кратні 7 | `model/processes.py`, `policies/push.py` |
-| P_s,i, P_S,i | Рівні s і S політики push | `node.state["s"]`, `node.state["S"]` (ставить `Push._set_levels` через `reorder_levels`) | `policies/push.py` |
-| P_B,i | Буфер B політики pull | `node.state["B"]` (сталий протягом прогону, ставить `Pull.init_node`) | `policies/pull.py` |
+| s, S (push) | Точка замовлення і рівень поповнення (параметри функцій кратності) | `node.state["s"]`, `node.state["S"]` (ставить `Push._set_levels` через `reorder_levels`) | `policies/push.py` |
+| B (pull) | Буфер (параметр функцій кратності) | `node.state["B"]` (сталий протягом прогону, ставить `Pull.init_node`) | `policies/pull.py` |
 | «У дорозі» (не позиція) | Маркери в незавершених спрацюваннях T_відв,i і T_пост | `Warehouse.in_transit` = M_τ(T_відв,i); `CentralWarehouse.in_transit` = M_τ(T_пост) | `model/nodes.py` |
 
 ### Переходи (табл. 4.3)
 
 | Перехід | Затримка τ | π | Фаза доби | Реалізація в коді | Файл |
 |---|---|---|---|---|---|
-| T_поп,i | 1 доба | 6 | DEMAND | Процес `demand`: читає `paths.demand[i, d]` (D_i(k) за (4.4)–(4.5), згенеровано наперед) | `model/processes.py`, `inputs/demand.py`, `inputs/paths.py` |
-| T_прод,i | 0 | 5 | DEMAND | `Warehouse.sell`: `sold = min(D, on_hand)`; `on_hand -= sold`; `sales += sold` | `model/nodes.py` |
-| T_втр,i | 0 | 4 | DEMAND | Той самий `Warehouse.sell`: `lost += D − sold` (інгібіторна дуга означає, що втрата настає лише при `on_hand = 0`) | `model/nodes.py` |
-| T_пер,i | R_r = 7 (push), 1 (pull) | 2 | ORDER | Процес `order`: `q = policy.order_qty(r, d)` (перевірка `check_order`); при q > 0 — запис у `Network.orders[i]`. Push: (4.24), pull: (4.28) | `model/processes.py`, `policies/push.py`, `policies/pull.py` |
-| T_відв,i | L_r,i за (4.11) | 1 | ALLOCATE (початок), ARRIVAL (завершення) | Процес `allocate`: `x = policy.allocate(orders, cw.on_hand, regions)`; `CentralWarehouse.ship(x_i)`, `Warehouse.dispatch(x_i)`; партія приходить через `paths.Lr[i, d]` діб у процесі `deliver` → `Warehouse.receive`. Розподіл: push (4.25) `proportional_floor`, pull (4.29) `Pull.allocate`. Обмеження (4.14) перевіряє `check_allocation` | `model/processes.py`, `policies/base.py`, `policies/push.py`, `policies/pull.py`, `model/invariants.py` |
+| T_поп,i | 1 доба | 5 | DEMAND | Процес `demand`: читає `paths.demand[i, d]` (D_i(k) за (4.4)–(4.5), згенеровано наперед) | `model/processes.py`, `inputs/demand.py`, `inputs/paths.py` |
+| T_прод,i | 0 | 4 | DEMAND | `Warehouse.sell`: `sold = min(D, on_hand)`; `on_hand -= sold`; `sales += sold` | `model/nodes.py` |
+| T_втр,i | 0 | 3 | DEMAND | Той самий `Warehouse.sell`: `lost += D − sold` (інгібіторна дуга означає, що втрата настає лише при `on_hand = 0`) | `model/nodes.py` |
+| T_пер,i | R_r = 7 (push), 1 (pull) | 2 | ORDER | Процес `order`: `q = policy.order_qty(r, d)` (перевірка `check_order`); при q > 0 — запис у `Network.orders[i]`. Push: (4.22), pull: (4.25) | `model/processes.py`, `policies/push.py`, `policies/pull.py` |
+| T_відв,i | L_r,i (табл. 4.1) | 1 | ALLOCATE (початок), ARRIVAL (завершення) | Процес `allocate`: `x = policy.allocate(orders, cw.on_hand, regions)`; `CentralWarehouse.ship(x_i)`, `Warehouse.dispatch(x_i)`; партія приходить через `paths.Lr[i, d]` діб у процесі `deliver` → `Warehouse.receive`. Розподіл: push (4.23) `proportional_floor`, pull (4.26) `Pull.allocate`. Обмеження (4.12) перевіряє `check_allocation` | `model/processes.py`, `policies/base.py`, `policies/push.py`, `policies/pull.py`, `model/invariants.py` |
 | T_пер,ЦС | R_c = 7 | 2 | ORDER | Процес `order`, гілка `d % R_c == 0`: `q = policy.order_qty(cw, d)` | `model/processes.py` |
 | T_пост | L_c за (4.6) | 2 | ORDER (початок), ARRIVAL (завершення) | `CentralWarehouse.order(q)` та процес `deliver(net, cw, q, d + paths.Lc[d // R_c])` → `CentralWarehouse.receive`. Початкові партії конвеєра запускає `build_network` | `model/processes.py`, `model/nodes.py`, `model/network.py` |
-| T_прог,i (лише push) | 7 діб | 3 | CONTROL | `Push.control_update`: раз на 7 діб оновлює `HoltWinters.update(y)` і рівні s, S | `policies/push.py`, `forecast/holt_winters.py` |
+| Подія 7 (лише push, поза мережею) | 7 діб | – | CONTROL | `Push.control_update`: раз на 7 діб оновлює `HoltWinters.update(y)` і рівні s, S | `policies/push.py`, `forecast/holt_winters.py` |
 
 Примітки. (1) Спрацювання із затримкою моделюються процесом `deliver`: партія з'являється на складі у фазі ARRIVAL
 доби `d + ⌈L⌉`, тобто раніше за всі інші події цієї доби. (2) Замовлення, розміщене в добу d, не може надійти
 раніше доби d + 1 (L ≥ 1). (3) Подію 9 (кінець перехідного періоду) мережа не описує; у коді це базові значення
 лічильників, що фіксуються в кінці доби T_w (`Collector.record`, `Baseline`).
 
-## Таблиця 5.2 — Основні змінні та параметри
+## Основні змінні та параметри (у звіті – одне речення після табл. 5.1, окремої таблиці немає)
 
 | Ім'я в коді | Позначення | Зміст | Одиниці | Де задається |
 |---|---|---|---|---|
@@ -58,46 +57,46 @@ ORDER 0,3; ALLOCATE 0,4; RECORD 0,9 (`src/model/phases.py`).
 | `push.omega`, `push.sigma_per_mad` | ω, 1,25 | Згладжування MAD і відношення σ/MAD | —, — | `config.py`: `PushParams` |
 | `push.k` | k | Коефіцієнт страхового запасу | — | `None`, доки не відкалібровано (`experiment/calibrate.py`) |
 | `pull.f` | f | Коефіцієнт буфера B = ⌈f·d_max·T_rep⌉ | — | `None`, доки не відкалібровано (`experiment/calibrate.py`) |
-| `Config.T_rep_region(i)`, `T_rep_cw` | T_rep,i, T_rep,ЦС | Час поповнення (4.26) | діб | `config.py`: властивості `Config` |
+| `Config.T_rep_region(i)`, `T_rep_cw` | T_rep,i, T_rep,ЦС | Час поповнення (п. 4.5) | діб | `config.py`: властивості `Config` |
 | `horizon.T`, `horizon.T_w` | T, T_w | Довжина прогону і тривалість перехідного періоду | діб | `config.py`: `HorizonParams` |
 | `horizon.beta_target` | β\* | Цільовий рівень доступності | — | `config.py`: `HorizonParams` |
 | `node.on_hand` | M(P_зап,i), M(P_зап,ЦС) | Запас у наявності | од. | `model/nodes.py`; початок — `initial_state` |
 | `node.in_transit` | M_τ(T_відв,i), M_τ(T_пост) | Запас у дорозі (з ЦС до регіону / від виробників) | од. | `model/nodes.py`; змінюють `dispatch`, `order`, `receive` |
-| `node.IP` | IP_i, IP_ЦС | Позиція запасу: `on_hand + in_transit` (4.12), (4.13) | од. | `model/nodes.py`: властивість `IP` |
+| `node.IP` | IP_i, IP_ЦС | Позиція запасу: `on_hand + in_transit` (4.10), (4.11) | од. | `model/nodes.py`: властивість `IP` |
 | `Warehouse.sales`, `Warehouse.lost` | M(P_прод,i), M(P_втр,i) | Накопичені продажі і втрачений попит | од. | `model/nodes.py`; метод `sell` |
 | `node.state["s"]`, `node.state["S"]` | s, S | Точка замовлення і рівень поповнення політики push (цілі) | од. | `policies/push.py`: `reorder_levels`, `Push.control_update` |
 | `node.state["B"]` | B | Буфер політики pull (сталий) | од. | `policies/pull.py`: `buffer_size`, `Pull.init_node` |
 | `initial` (`InitialStateParams`) | I_0,i, I_0,ЦС | Початковий запас (умовне правило: `region_cover_days`, `cw_cover_days` діб середнього попиту) | од. | `config.py`: `InitialStateParams`; `model/network.py`: `initial_state` |
 
-## Таблиця 5.3 — Структура модулів
+## Структура модулів (додаток А)
 
 | Модуль | Призначення | Формули |
 |---|---|---|
-| `config.py` | Усі числові параметри (незмінні `dataclass`); похідні величини T_rep | (4.10), (4.26) |
+| `config.py` | Усі числові параметри (незмінні `dataclass`); похідні величини T_rep | п. 4.2, п. 4.5 |
 | `rng.py` | Незалежні потоки випадкових чисел (`PCG64`) для кожного вхідного процесу; спільні випадкові числа (CRN) | розд. 4.2 |
 | `inputs/calendar.py` | Календар року і траєкторія середнього попиту μ_i(k) | (4.2)–(4.3) |
 | `inputs/demand.py` | Попит від'ємного біноміального закону через суміш Гамма–Пуассон | (4.4)–(4.5) |
-| `inputs/leadtime.py` | Часи поставки L_c (складові, митниця) і L_r,i; моменти E[L_c], σ[L_c] | (4.6)–(4.11) |
-| `inputs/paths.py` | Вхідні траєкторії `InputPaths` на весь горизонт, однакові для обох політик | (4.2)–(4.11) |
+| `inputs/leadtime.py` | Часи поставки L_c (складові, митниця) і L_r,i; моменти E[L_c], σ[L_c] | (4.6)–(4.9) |
+| `inputs/paths.py` | Вхідні траєкторії `InputPaths` на весь горизонт, однакові для обох політик | (4.2)–(4.9) |
 | `inputs/check.py` | Вибіркова перевірка генераторів (середнє, σ, K–S, χ²) | розд. 6 |
 | `model/phases.py` | Фази доби; відповідність пріоритетів переходів | табл. 4.3 |
-| `model/nodes.py` | Склади: розмітка позицій, `IP`, `sell`, `dispatch`, `receive`, `order`, `ship` | (4.12), (4.13) |
-| `model/processes.py` | Процеси SimPy: `deliver`, `demand`, `control`, `order`, `allocate`, `record` | табл. 4.3; (4.14) |
-| `model/network.py` | Збирання мережі, початковий стан, запуск процесів | (4.16) (W_0), табл. 4.2 |
-| `model/invariants.py` | Виконувані перевірки балансу під час прогону | (4.14)–(4.16) |
-| `policies/base.py` | Інтерфейс `Policy`; пропорційний розподіл із округленням донизу | (4.25) |
-| `policies/push.py` | Політика push: рівні s, S, обсяг замовлення, розподіл | (4.22)–(4.25) |
-| `policies/pull.py` | Політика pull: сталий буфер B, d_max, обсяг замовлення, розподіл за проникненням | (4.26)–(4.29) |
+| `model/nodes.py` | Склади: розмітка позицій, `IP`, `sell`, `dispatch`, `receive`, `order`, `ship` | (4.10), (4.11) |
+| `model/processes.py` | Процеси SimPy: `deliver`, `demand`, `control`, `order`, `allocate`, `record` | табл. 4.3; (4.12) |
+| `model/network.py` | Збирання мережі, початковий стан, запуск процесів | (4.14) (W_0), табл. 4.2 |
+| `model/invariants.py` | Виконувані перевірки балансу під час прогону | (4.12)–(4.14) |
+| `policies/base.py` | Інтерфейс `Policy`; пропорційний розподіл із округленням донизу | (4.23) |
+| `policies/push.py` | Політика push: рівні s, S, обсяг замовлення, розподіл | (4.20)–(4.23) |
+| `policies/pull.py` | Політика pull: сталий буфер B, d_max, обсяг замовлення, розподіл за проникненням | (4.24)–(4.26) |
 | `policies/order_mean.py` | Допоміжна політика «замовляти середнє» для верифікації моделі | — |
-| `forecast/holt_winters.py` | Мультиплікативний Холт–Вінтерс, MAD, σ_w, прогноз D̂(H) | (4.17)–(4.22) |
+| `forecast/holt_winters.py` | Мультиплікативний Холт–Вінтерс, MAD, σ_w, прогноз D̂(H) | (4.15)–(4.20) |
 | `forecast/tune.py` | Підбір a, b, g мінімізацією середньоквадратичної похибки прогнозу (`tune-hw`) | розд. 4.4 |
-| `stats/collector.py` | Накопичувачі статистики на інтервалі K = {T_w + 1, …, T}; базові значення на T_w | (4.30)–(4.32) |
-| `stats/metrics.py` | Критерії β, β_i, Ī, Ī_tr за завершеним прогоном | (4.30)–(4.32) |
+| `stats/collector.py` | Накопичувачі статистики на інтервалі K = {T_w + 1, …, T}; базові значення на T_w | (4.27)–(4.29) |
+| `stats/metrics.py` | Критерії β, β_i, Ī, Ī_tr за завершеним прогоном | (4.27)–(4.29) |
 | `stats/recorder.py` | Необов'язковий добовий слід стану (для рисунків і Велча) | — |
 | `run.py` | Одна реплікація: входи → мережа → SimPy → критерії | розд. 4.6 |
 | `experiment/policies.py` | Реєстр політик і підстановка θ (k або f) у конфігурацію | — |
 | `experiment/replications.py` | Незалежні реплікації, довірчі інтервали, паралельні процеси | розд. 4.6 |
-| `experiment/calibrate.py` | Калібрування k або f до β\* = 0,95 методом бісекції на CRN | (4.33) |
+| `experiment/calibrate.py` | Калібрування k або f до β\* = 0,95 методом бісекції на CRN | (4.30) |
 | `experiment/welch.py` | Метод Велча: довжина перехідного періоду T_w | розд. 1.2, 5.6 |
 | `cli.py`, `__main__.py` | Команди `check-inputs`, `tune-hw`, `welch`, `calibrate`, `run` | — |
 | `plots.py` | Рисунки розділів 5–7 (українські підписи) | — |

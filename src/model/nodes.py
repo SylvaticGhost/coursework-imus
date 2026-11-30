@@ -27,7 +27,7 @@ class Warehouse:
 
     @property
     def IP(self) -> int:
-        """Inventory position (4.12): on hand + in transit from the CW."""
+        """Inventory position (4.10): on hand + in transit from the CW."""
         return self.on_hand + self.in_transit
 
     def sell(self, demand: int) -> None:
@@ -66,7 +66,7 @@ class CentralWarehouse:
 
     @property
     def IP(self) -> int:
-        """Inventory position (4.13): on hand + in transit from the manufacturers."""
+        """Inventory position (4.11): on hand + in transit from the manufacturers."""
         return self.on_hand + self.in_transit
 
     def order(self, qty: int) -> None:

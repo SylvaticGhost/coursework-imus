@@ -25,17 +25,17 @@ class Network:
     cw: CentralWarehouse
     regions: list[Warehouse]
     collector: Collector
-    W0: int                                  # all goods in the network at t = 0 (4.16)
-    check: bool = True                       # run-time balance checks (4.14)–(4.16)
+    W0: int                                  # all goods in the network at t = 0 (4.14)
+    check: bool = True                       # run-time balance checks (4.12)–(4.14)
     orders: dict[int, int] = field(default_factory=dict)   # regional orders of the current day
-    n_daily_checks: int = 0                  # end-of-day balance checks (4.15)–(4.16) passed
-    n_allocation_checks: int = 0             # allocation checks (4.14) passed
+    n_daily_checks: int = 0                  # end-of-day balance checks (4.13)–(4.14) passed
+    n_allocation_checks: int = 0             # allocation checks (4.12) passed
     n_shortage_days: int = 0                 # days with Σ q_i > CW stock (the allocation rule decides)
     recorder: Recorder | None = None         # opt-in daily trace, never changes the run
 
 
 def initial_state(cfg: Config, paths: InputPaths) -> tuple[list[int], int, list[tuple[int, int]]]:
-    """Initial state of report section 5.6 (see `InitialStateParams`).
+    """Initial state of report section 5.5 (see `InitialStateParams`).
 
     Returns (I_0,i for each region, I_0,CW, pipeline batches as (arrival day, quantity)).
     Pipeline residual times ≤ 0 mean the batch has already arrived and is part of I_0,CW.

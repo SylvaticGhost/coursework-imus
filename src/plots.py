@@ -143,7 +143,7 @@ def plot_run(daily: dict[str, dict[str, np.ndarray]], T_w: int, outdir: Path) ->
 
 # -- regenerate every chapter-5 figure from the data files of `python -m src ...` -----------------
 def plot_monotonicity(data, outdir: Path) -> Path:
-    """Figure 6.2: β(θ) and Ī(θ) with 95 % confidence intervals for push (θ = k) and pull (θ = f).
+    """Figure 6.1: β(θ) and Ī(θ) with 95 % confidence intervals for push (θ = k) and pull (θ = f).
 
     `data[policy]` is a list of (θ, Summary of β, Summary of Ī).
     """
@@ -161,7 +161,7 @@ def plot_monotonicity(data, outdir: Path) -> Path:
             if row == 0:
                 ax.set_title(POLICY_LABEL[policy])
             ax.grid(alpha=0.3)
-    return _finish(fig, axes.ravel(), outdir / "fig6_2_monotonicity.png")
+    return _finish(fig, axes.ravel(), outdir / "fig6_1_monotonicity.png")
 
 
 def plot_interactions(runs, analysis, outdir: Path) -> Path:

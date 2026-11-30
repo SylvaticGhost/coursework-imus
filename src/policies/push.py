@@ -1,4 +1,4 @@
-"""Push policy: (R, s, S) with Holt–Winters forecast, report section 4.4 ((4.22)–(4.25)).
+"""Push policy: (R, s, S) with Holt–Winters forecast, report section 4.4 ((4.20)–(4.23)).
 
 Every node (the CW and each region) keeps a `HoltWinters` forecaster in `node.state`:
   * a region forecasts its weekly sales (the increment of P_sold over the week);
@@ -20,7 +20,7 @@ from .base import Policy, proportional_floor, round_half_up
 
 
 def reorder_levels(hw: HoltWinters, L_mean: float, L_sd: float, R: float, k: float) -> tuple[int, int]:
-    """Integer reorder point s and order-up-to level S (4.22)–(4.23).
+    """Integer reorder point s and order-up-to level S (4.20)–(4.21).
 
     s = D̂(L̄ + R) + k·σ_(L+R),  S = s + D̂(R),
     σ_(L+R) = √((L̄ + R)·σ_d² + d̂²·σ_L²),  σ_d = σ_w / √7,  d̂ = D̂(L̄ + R) / (L̄ + R).
@@ -83,7 +83,7 @@ class Push(Policy):
             st["sales_mark"] = node.sales
 
     def order_qty(self, node, k: int) -> int:
-        """(4.24): q = S − IP if IP < s, otherwise 0."""
+        """(4.22): q = S − IP if IP < s, otherwise 0."""
         s, S = node.state["s"], node.state["S"]
         q = S - node.IP if node.IP < s else 0
         if not node.is_central:
@@ -91,7 +91,7 @@ class Push(Policy):
         return q
 
     def allocate(self, orders: dict[int, int], cs_on_hand: int, regions) -> dict[int, int]:
-        """Proportional to the orders, rounded down (4.25)."""
+        """Proportional to the orders, rounded down (4.23)."""
         return proportional_floor(orders, cs_on_hand)
 
     # -- internals --------------------------------------------------------------------------

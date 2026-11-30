@@ -13,7 +13,7 @@ run:          ## replications of both policies (CRN), prints beta and mean inven
 test:         ## unit, deterministic, invariant and limit tests (report chapter 6)
 	$(PY) -m pytest
 
-welch:        ## pilot runs + Welch moving average -> warm-up length (report section 5.6)
+welch:        ## pilot runs + Welch moving average -> warm-up length (report section 5.5)
 	$(PY) -m src welch
 
 tune-hw:      ## Holt-Winters smoothing parameters a, b, g on pilot replications

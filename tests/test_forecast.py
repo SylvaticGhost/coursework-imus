@@ -1,4 +1,4 @@
-"""Holt–Winters forecast and MAD (report (4.17)–(4.21); TEST_PLAN "test_forecast").
+"""Holt–Winters forecast and MAD (report (4.15)–(4.19); TEST_PLAN "test_forecast").
 
 The hand table uses a season of m = 2 weeks and all smoothing constants 1/2; the expected values were
 worked out by hand (and cross-checked with an exact-fraction loop that shares no code with the module).
@@ -158,4 +158,4 @@ def test_tracks_simulated_weekly_demand():
     se = err.std(ddof=1) / np.sqrt(len(err))
     assert abs(err.mean()) < 4 * se                                  # no systematic bias
     assert np.mean(np.abs(err) / y_hat) < 0.15                       # weekly CV ≈ 0.3/√7 ≈ 0.11
-    assert 0.7 < np.mean(sigma) / err.std(ddof=1) < 1.4              # (4.21): σ_w ≈ sd of the error
+    assert 0.7 < np.mean(sigma) / err.std(ddof=1) < 1.4              # (4.19): σ_w ≈ sd of the error
