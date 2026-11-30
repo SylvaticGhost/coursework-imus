@@ -1,17 +1,17 @@
-"""Pull policy: TOC buffers replenished by consumption, report section 4.5 ((4.26)–(4.29)).
+"""Pull policy: TOC buffers replenished by consumption, report section 4.5 ((4.24)–(4.26)).
 
-Every node keeps a static buffer B = ⌈f·d_max·T_rep⌉ (2.3) in `node.state["B"]`. Dynamic Buffer
+Every node keeps a static buffer B = ⌈f·d_max·T_rep⌉ (2.2) in `node.state["B"]`. Dynamic Buffer
 Management is not modelled (report section 3.7): mean demand has no trend, so DBM has nothing to adapt
 to, and in the earlier version it drove every buffer to the floor ⌈d_max·T_rep⌉ whatever f was. No
 forecast and no random numbers are used. Regions order every day, the CW every R_c days, both up to the
-buffer (4.28). The CW stock is shared in the order of buffer penetration (4.29).
+buffer (4.25). The CW stock is shared in the order of buffer penetration (4.26).
 
 Rules fixed in report section 4.5:
-  * d_max (4.27) for a fractional T_rep: the last day of the window enters with the weight
+  * d_max (4.24) for a fractional T_rep: the last day of the window enters with the weight
     T_rep − ⌊T_rep⌋ (a true average over T_rep days); the year is periodic, windows may wrap;
   * f > 0 may be below 1: d_max is the peak-window demand, so B at f < 1 still exceeds the mean demand
     over T_rep;
-  * ties in (4.29) are broken by region index.
+  * ties in (4.26) are broken by region index.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ _ROUND_DIGITS = 9        # guards ceil() against float noise on products that ar
 
 
 def d_max(mu_daily, T_rep: float) -> float:
-    """Largest mean daily demand over a window of T_rep days (4.27).
+    """Largest mean daily demand over a window of T_rep days (4.24).
 
     `mu_daily` holds μ(k) for one year (days 0 … 364); the year repeats, so windows may wrap around
     its end. A fractional part of T_rep weights the last day of the window.
@@ -44,7 +44,7 @@ def d_max(mu_daily, T_rep: float) -> float:
 
 
 def buffer_size(mu_daily, T_rep: float, f: float) -> int:
-    """B = ⌈f·d_max·T_rep⌉, formula (2.3) with T_rep from (4.26) and d_max from (4.27)."""
+    """B = ⌈f·d_max·T_rep⌉, formula (2.2) with T_rep from section 4.5 and d_max from (4.24)."""
     return ceil(round(f * d_max(mu_daily, T_rep) * T_rep, _ROUND_DIGITS))
 
 
@@ -60,7 +60,7 @@ class Pull(Policy):
 
     # -- Policy interface -------------------------------------------------------------------
     def init_node(self, node, cfg: Config) -> None:
-        """Static buffer (2.3) with T_rep from (4.26) and d_max from (4.27)."""
+        """Static buffer (2.2) with T_rep from section 4.5 and d_max from (4.24)."""
         if node.is_central:
             mu, T_rep = self._mu.sum(axis=0), cfg.T_rep_cw
         else:
@@ -78,11 +78,11 @@ class Pull(Policy):
         return {"B": node.state["B"]}
 
     def order_qty(self, node, k: int) -> int:
-        """(4.28): q = max(0, B − IP)."""
+        """(4.25): q = max(0, B − IP)."""
         return max(0, node.state["B"] - node.IP)
 
     def allocate(self, orders: dict[int, int], cs_on_hand: int, regions) -> dict[int, int]:
-        """(4.29): regions in descending penetration (B − IP)/B, each filled to its order in turn."""
+        """(4.26): regions in descending penetration (B − IP)/B, each filled to its order in turn."""
         def penetration(i: int) -> Fraction:
             B = regions[i].state["B"]
             return Fraction(B - regions[i].IP, B)

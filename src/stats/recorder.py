@@ -1,6 +1,6 @@
 """Opt-in daily trace of a run (`daily_state`): end-of-day snapshots for every day 0 … T−1.
 
-Off in mass runs (`Network.recorder` is `None`); used by the Welch procedure (section 5.6), the
+Off in mass runs (`Network.recorder` is `None`); used by the Welch procedure (section 5.5), the
 trajectory figures and `python -m src run --trace`. It reads the nodes only and never changes the
 model: a run with and without a recorder gives identical results. Nothing is printed and nothing is
 written until `to_csv` is called.
@@ -54,12 +54,12 @@ class Recorder:
     # -- derived series ---------------------------------------------------------------------
     @property
     def on_hand_network(self) -> np.ndarray:
-        """Σ M_k(P_stock) of the CW and all regions, the integrand of Ī (4.31)."""
+        """Σ M_k(P_stock) of the CW and all regions, the integrand of Ī (4.28)."""
         return self.on_hand_cw + self.on_hand.sum(axis=0)
 
     @property
     def in_transit_network(self) -> np.ndarray:
-        """In-transit stock of the network, the integrand of Ī_tr (4.32)."""
+        """In-transit stock of the network, the integrand of Ī_tr (4.29)."""
         return self.in_transit_cw + self.in_transit.sum(axis=0)
 
     def columns(self) -> dict[str, np.ndarray]:

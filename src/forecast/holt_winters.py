@@ -1,4 +1,4 @@
-"""Multiplicative Holt–Winters forecast of weekly volumes and the smoothed MAD (4.17)–(4.21).
+"""Multiplicative Holt–Winters forecast of weekly volumes and the smoothed MAD (4.15)–(4.19).
 
 The forecaster is a plain state machine: it knows nothing about the network or the policy. The
 caller (the push policy, step 3) aggregates the observed weekly volume y_t (regional sales, or
@@ -8,10 +8,10 @@ Indexing. Weeks are numbered w = 0, 1, 2, … (week w covers model days 7w+1 …
 update on day 7(w+1) runs after that day's sales, see `policies/push.py`). The report's
 level and trend ℓ_0, u_0 are the state before the first observation. The m seasonal coefficients
 are kept in a ring: slot w mod m holds c_(w−m) until week w is observed, then c_w. The one-step
-forecast ŷ_t of (4.21) is the forecast made before y_t is seen, i.e. `forecast(1)` just before
+forecast ŷ_t of (4.19) is the forecast made before y_t is seen, i.e. `forecast(1)` just before
 `update`, which is what `update` returns.
 
-Start and timing rules (report section 4.4, after (4.20) and (4.21)):
+Start and timing rules (report section 4.4, after (4.18) and (4.19)):
   * the initial MAD is `mad` (default MAD_0 = 0);
   * a week belongs to the month of its middle day, 7w+4 (the majority of its 7 days);
   * the initial seasonal coefficients are the κ-scaled indices s_m(κ) of (4.3), not the raw s_m
@@ -27,11 +27,11 @@ from ..inputs.calendar import DAYS_IN_WEEK, month_of_day, scaled_indices
 
 
 class ForecastError(ArithmeticError):
-    """The recursion left its domain (non-positive level makes (4.19) undefined)."""
+    """The recursion left its domain (non-positive level makes (4.17) undefined)."""
 
 
 class HoltWinters:
-    """State of the multiplicative Holt–Winters method (4.17)–(4.20) with the MAD of (4.21)."""
+    """State of the multiplicative Holt–Winters method (4.15)–(4.18) with the MAD of (4.19)."""
 
     def __init__(self, level: float, season, a: float, b: float, g: float, omega: float,
                  sigma_per_mad: float = 1.25, trend: float = 0.0, mad: float = 0.0) -> None:
@@ -71,13 +71,13 @@ class HoltWinters:
 
     # -- forecast ---------------------------------------------------------------------------
     def forecast(self, h: int = 1) -> float:
-        """ŷ_(t+h) = (ℓ_t + h·u_t)·c_(t+h−m), h = 1..m (4.20); t is the last observed week."""
+        """ŷ_(t+h) = (ℓ_t + h·u_t)·c_(t+h−m), h = 1..m (4.18); t is the last observed week."""
         if not 1 <= h <= self.m:
             raise ValueError(f"h: requires 1 <= h <= m = {self.m}, got {h}")
         return (self.level + h * self.trend) * self._season[(self.n - 1 + h) % self.m]
 
     def demand(self, days: float) -> float:
-        """D̂(H) of (4.22): the sum of weekly forecasts over the next H days.
+        """D̂(H) of (4.20): the sum of weekly forecasts over the next H days.
 
         Whole weeks are summed; the last, partial week is taken proportionally.
         """
@@ -92,12 +92,12 @@ class HoltWinters:
 
     @property
     def sigma_w(self) -> float:
-        """σ_w,t = 1.25·MAD_t (4.21): sd of the weekly forecast error."""
+        """σ_w,t = 1.25·MAD_t (4.19): sd of the weekly forecast error."""
         return self.sigma_per_mad * self.mad
 
     # -- observation ------------------------------------------------------------------------
     def update(self, y: float) -> float:
-        """Observe the volume y_t of the week just ended: (4.17)–(4.19) and MAD (4.21).
+        """Observe the volume y_t of the week just ended: (4.15)–(4.17) and MAD (4.19).
 
         Returns the one-step forecast ŷ_t that was made before y_t was seen.
         """
@@ -106,13 +106,13 @@ class HoltWinters:
         i = self.n % self.m
         c_old = self._season[i]                                       # c_(t−m)
         base = self.level + self.trend                                # ℓ_(t−1) + u_(t−1)
-        y_hat = base * c_old                                          # ŷ_t, h = 1 (4.20)
-        level = self.a * y / c_old + (1 - self.a) * base              # (4.17)
+        y_hat = base * c_old                                          # ŷ_t, h = 1 (4.18)
+        level = self.a * y / c_old + (1 - self.a) * base              # (4.15)
         if level <= 0:
-            raise ForecastError(f"level {level:.4g} <= 0 after week {self.n}: (4.19) undefined")
-        trend = self.b * (level - self.level) + (1 - self.b) * self.trend      # (4.18)
-        self._season[i] = self.g * y / level + (1 - self.g) * c_old            # (4.19)
-        self.mad = self.omega * abs(y - y_hat) + (1 - self.omega) * self.mad  # (4.21)
+            raise ForecastError(f"level {level:.4g} <= 0 after week {self.n}: (4.17) undefined")
+        trend = self.b * (level - self.level) + (1 - self.b) * self.trend      # (4.16)
+        self._season[i] = self.g * y / level + (1 - self.g) * c_old            # (4.17)
+        self.mad = self.omega * abs(y - y_hat) + (1 - self.omega) * self.mad  # (4.19)
         self.level, self.trend = level, trend
         self.n += 1
         return y_hat

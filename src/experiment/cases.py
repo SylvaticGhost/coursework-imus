@@ -91,7 +91,7 @@ def det_trace() -> tuple[Network, list[tuple[int, ...]]]:
 
 # -- control rules on hand-made inputs (TEST_PLAN test_forecast, test_push, test_pull, test_allocation)
 #    ) ------------------------------------------------------------------------------------------
-# Holt–Winters (4.17)–(4.21): m = 2, a = b = g = ω = 1/2, ℓ_0 = 100, c = (1.2; 0.8), y = (132; 72; 126).
+# Holt–Winters (4.15)–(4.19): m = 2, a = b = g = ω = 1/2, ℓ_0 = 100, c = (1.2; 0.8), y = (132; 72; 126).
 HW_TOY = dict(level=100.0, season=[1.2, 0.8], a=0.5, b=0.5, g=0.5, omega=0.5)
 HW_Y = (132, 72, 126)
 # state after each week: (one-step forecast, ℓ, u, c_0, c_1, MAD)
@@ -107,18 +107,18 @@ PUSH_HAND_K = 2.0
 PUSH_HAND_ABG = dict(a=0.2, b=0.05, g=0.1)
 PUSH_HAND_LEVELS = {1: (2098, 3934), 0: (2508, 4356), None: (106817, 112318)}
 
-# pull buffer B (2.3), (4.26)–(4.27) at f = 1.2; node None = CW
+# pull buffer B (2.2), (4.24) at f = 1.2; node None = CW
 PULL_HAND_F = 1.2
 PULL_HAND_BUFFERS = {1: 909, 0: 1143, None: 139128}
 
 # allocation under CW shortage
 ALLOC_PUSH_ORDERS = {0: 12, 1: 20, 2: 30, 3: 40}
 ALLOC_PUSH_STOCK = 51
-ALLOC_PUSH_EXPECTED = {0: 6, 1: 10, 2: 15, 3: 20}           # ⌊q_i·51/102⌋ (4.25)
+ALLOC_PUSH_EXPECTED = {0: 6, 1: 10, 2: 15, 3: 20}           # ⌊q_i·51/102⌋ (4.23)
 ALLOC_PULL_B = (100, 100, 100, 100)
 ALLOC_PULL_IP = (50, 60, 70, 80)                              # penetration 0.5, 0.4, 0.3, 0.2
 ALLOC_PULL_STOCK = 100
-ALLOC_PULL_EXPECTED = {0: 50, 1: 40, 2: 10, 3: 0}             # q = B − IP = (50, 40, 30, 20), (4.29)
+ALLOC_PULL_EXPECTED = {0: 50, 1: 40, 2: 10, 3: 0}             # q = B − IP = (50, 40, 30, 20), (4.26)
 ALLOC_PULL_TIE_IP = (60, 60, 80, 80)                          # regions 0 and 1 tie at 0.4
 ALLOC_PULL_TIE_STOCK = 50
 ALLOC_PULL_TIE_EXPECTED = {0: 40, 1: 10, 2: 0, 3: 0}          # the lower index first

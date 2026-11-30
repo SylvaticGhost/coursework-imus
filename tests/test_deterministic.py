@@ -51,7 +51,7 @@ def test_sales_lost_and_beta():
     res = compute(net.collector)
     assert res.lost == 0 and res.beta == 1.0 and res.beta_region == (1.0,) * 4
     assert res.demand == 12 * 102                      # |K| days of constant demand
-    assert all(r.demand_total == r.sales + r.lost for r in net.regions)   # (4.15)
+    assert all(r.demand_total == r.sales + r.lost for r in net.regions)   # (4.13)
 
 
 # 4 ------------------------------------------------------------------------------------------

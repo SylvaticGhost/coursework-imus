@@ -1,7 +1,7 @@
 """Allocation of CW stock under shortage (TEST_PLAN "test_allocation").
 
-Rows 1–2: proportional rule (4.25) (push and the temporary order-mean policy).
-Rows 3–5: allocation by buffer penetration (4.29) (pull) and the constraint (4.14) for both rules.
+Rows 1–2: proportional rule (4.23) (push and the temporary order-mean policy).
+Rows 3–5: allocation by buffer penetration (4.26) (pull) and the constraint (4.12) for both rules.
 """
 
 from dataclasses import replace
@@ -50,8 +50,8 @@ def test_proportional_rule_on_shortage(name):
         stock = int(rng.integers(0, sum(q.values())))                                 # shortage
         x = policy.allocate(q, stock, None)
         ratio = min(Fraction(1), Fraction(stock, sum(q.values())))
-        assert x == {i: floor(q[i] * ratio) for i in q}                               # (4.25), exact
-        assert all(0 <= x[i] <= q[i] for i in q) and sum(x.values()) <= stock         # (4.14)
+        assert x == {i: floor(q[i] * ratio) for i in q}                               # (4.23), exact
+        assert all(0 <= x[i] <= q[i] for i in q) and sum(x.values()) <= stock         # (4.12)
         assert stock - sum(x.values()) <= len(q) - 1                                  # remainder < N
 
 
@@ -71,7 +71,7 @@ def test_pull_serves_regions_in_descending_penetration():
     B = [r.state["B"] for r in regions]
     pen = [Fraction(b - r.IP, b) for b, r in zip(B, regions)]
     assert sorted(range(4), key=lambda i: -pen[i]) == [2, 1, 0, 3]       # Tampa, Atlanta, S. Florida, Orlando
-    orders = {i: B[i] - regions[i].IP for i in range(4)}                  # q = B − IP (4.28)
+    orders = {i: B[i] - regions[i].IP for i in range(4)}                  # q = B − IP (4.25)
     x = policy.allocate(orders, 700, regions)
     assert x == {2: orders[2], 1: 700 - orders[2], 0: 0, 3: 0}            # Tampa in full, Atlanta the rest
     assert 0 < x[1] < orders[1]
@@ -107,9 +107,9 @@ def test_allocation_satisfies_the_cw_constraint(name):
             policy, regions = POLICIES[name](), None
         x = policy.allocate(q, stock, regions)
         assert set(x) == set(q)
-        assert all(isinstance(v, int) and 0 <= v <= q[i] for i, v in x.items())      # (4.14)
+        assert all(isinstance(v, int) and 0 <= v <= q[i] for i, v in x.items())      # (4.12)
         assert sum(x.values()) <= stock
         if sum(q.values()) <= stock:
             assert x == q
         elif name == "pull":
-            assert sum(x.values()) == stock                                          # (4.29) ships everything
+            assert sum(x.values()) == stock                                          # (4.26) ships everything

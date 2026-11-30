@@ -21,7 +21,7 @@ report, are produced by `python -m src check-inputs`.
 * **Reference laws** come from `scipy.stats` (`triang`, `uniform`, `nbinom`), never from the code
   under test.
 * **No magic numbers in tests either:** parameters come from `DEFAULT`; the numeric anchors below
-  are the values the report states (4.10).
+  are the values the report states (section 4.2).
 
 Numeric anchors: E[L_c] ≈ 110.4 d, σ[L_c] ≈ 7.31 d, L_c ∈ [90; 149]; customs E ≈ 2.54 d,
 D ≈ 2.03, max ≤ 18 d, inspection share ≈ 0.03; NB demand CV ≈ 0.3.
@@ -33,12 +33,12 @@ D ≈ 2.03, max ≤ 18 d, inspection share ≈ 0.03; NB demand CV ≈ 0.3.
 | 1 | `tri_inv` for Tri(28; 35; 55), Tri(1; 2; 4), Tri(1; 6; 14) and the edge cases m = a, m = b | K-S against `scipy.stats.triang`; support respected; finite at u = 0 and u → 1 | `test_tri_inv_matches_scipy`, `test_tri_inv_edge_values` | ✅ |
 | 2 | `uniform` for U(60; 75) | K-S against `scipy.stats.uniform`; values within [60; 75] | `test_uniform_production` | ✅ |
 | 3 | Customs mixture (4.9) | E ≈ 2.54, D ≈ 2.03, max ≤ 18, inspection share ≈ 0.03 | `test_customs_mixture` | ✅ |
-| 4 | L_c before rounding (4.6), (4.10) | E ≈ 110.4, σ ≈ 7.31 (= `Lc_moments`), range [90; 149] (= `Lc_bounds`) | `test_Lc_before_rounding` | ✅ |
+| 4 | L_c before rounding (4.6), section 4.2 | E ≈ 110.4, σ ≈ 7.31 (= `Lc_moments`), range [90; 149] (= `Lc_bounds`) | `test_Lc_before_rounding` | ✅ |
 | 5 | Negative binomial (4.4)–(4.5) at μ ∈ {113; 300; 381} (lowest, base and highest μ_i(k) in the data) | E = μ, σ = 0.3·μ, CV ≈ 0.3, χ² against `scipy.stats.nbinom(r, p)` | `test_negative_binomial` | ✅ |
 | 6 | `nb_params` when c² ≤ 1/μ | `ValueError` (also for a vector with one bad element) | `test_nb_params_rejects_low_mean` | ✅ |
 | 7 | Seasonality (4.2)–(4.3) | monthly mean of D/μ_i ≈ s_m; κ = 0 gives a flat path; scaled indices average 1 over months for any κ; non-positive scaled indices rejected (`ValueError` at κ = 6) | `test_seasonality` | ✅ |
 | 8 | Calendar | 365 days; month lengths; day 365 is January again | `test_calendar` | ✅ |
-| 9 | Regional delivery L_r (4.11) | region 0 ∈ {1; 2} with share 0.5; other regions ≡ 1 | `test_regional_delivery` | ✅ |
+| 9 | Regional delivery L_r (section 4.2) | region 0 ∈ {1; 2} with share 0.5; other regions ≡ 1 | `test_regional_delivery` | ✅ |
 | 10 | Reproducibility | the same (seed, rep) gives identical `InputPaths`; another rep differs; shapes, integer dtypes and L_c bounds as specified | `test_reproducibility` | ✅ |
 | 11 | Stream independence | changing `p_insp` or `sea_shift` leaves demand, L_r and the production stage unchanged; `sea_shift` shifts the sea stage by exactly that amount | `test_stream_independence` | ✅ |
 | 12 | Independence of regions | pairwise demand correlation ≈ 0 (each \|ρ\| < z/√T) | `test_regions_independent` | ✅ |
@@ -51,7 +51,7 @@ Notes:
   lengths the *day-weighted* annual mean is 1 + κ·δ with δ ≈ 0.0014 (a short, low February). The test
   pins this down. Resolved in the report: the text below (4.3) now states the 1 + 0.0014·κ factor
   (≤ 0.3 % for κ ∈ [0; 2]) and that it is neglected; the indices are not renormalised.
-* **Row 13** encodes the CW pipeline at t = 0 as fixed in report section 5.6 (batches ordered on days
+* **Row 13** encodes the CW pipeline at t = 0 as fixed in report section 5.5 (batches ordered on days
   −7, −14, …, each arriving ⌈L_c⌉ days after its order, lead times from the `init` stream).
 * **Row 14.** Covers the inputs only; the model-level check (both policies in one replication
   consume identical paths during a run) stays in `test_limits.py` row 4.
@@ -72,7 +72,7 @@ sales in the warm-up.
 |---|---|---|---|---|
 | 1 | `on_hand`, in-transit and IP of the CW and region 0 over 20 days | match the hand table day by day (arrival, demand, order, allocation order of section 3.4) | `test_hand_trajectory` | ✅ |
 | 2 | Arrival timing | order placed on day k arrives on day k + L and not earlier; goods arriving on day k are sellable on day k | `test_arrival_timing` | ✅ |
-| 3 | Sales and lost sales | min(D, on_hand) sold, the rest lost (region 0: 18 lost in the warm-up); β from (4.30) equals the hand value (1.0 over K, 0 lost) | `test_sales_lost_and_beta` | ✅ |
+| 3 | Sales and lost sales | min(D, on_hand) sold, the rest lost (region 0: 18 lost in the warm-up); β from (4.27) equals the hand value (1.0 over K, 0 lost) | `test_sales_lost_and_beta` | ✅ |
 | 4 | Statistics reset at T_w | |K| = 12 days; Ī = 782, Ī_tr = 607 averaged over days T_w + 1 … T only (the whole-run mean differs); order counts over K | `test_statistics_reset_at_Tw` | ✅ |
 
 ## `tests/test_invariants.py` — balance invariants (step 2)
@@ -88,14 +88,14 @@ The model checks the invariants every day (`check=True`); the test recomputes th
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Regional balance (4.15) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean, push, pull) |
-| 2 | Network balance (4.16) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean, push, pull) |
-| 3 | Allocation constraints (4.14) in every run | 0 ≤ x_i ≤ q_i and Σ x_i ≤ CW stock, every allocation call recorded and re-checked | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
+| 1 | Regional balance (4.13) on random runs, several seeds | M_0 + X_i(t) = M_t(on_hand) + sales; demand = sales + lost (and demand = Σ of the input path) | `test_balances_on_random_runs` | ✅ (OrderMean, push, pull) |
+| 2 | Network balance (4.14) | on_hand(CW) + Σ on_hand_i + in-transit + sales = W_0 + Q_CW(t) | `test_balances_on_random_runs` | ✅ (OrderMean, push, pull) |
+| 3 | Allocation constraints (4.12) in every run | 0 ≤ x_i ≤ q_i and Σ x_i ≤ CW stock, every allocation call recorded and re-checked | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
 | 4 | Integrality and sign | all stocks are `int` and ≥ 0; non-integer / negative orders rejected | `test_balances_on_random_runs`, `test_bad_policy_is_rejected` | ✅ |
 | 5 | A scenario with frequent CW shortage and one with none | invariants hold in both; the shortage scenarios have ≥ 1 allocation with Σq > stock, the ample one none | `test_balances_on_random_runs` | ✅ |
 | 6 | The checker itself (not in the original list) | tampering with a stock, a lost counter, Q_CW or making a stock negative raises `InvariantError`; over-allocation and negative orders raise | `test_checker_detects_violations`, `test_bad_policy_is_rejected` | ✅ |
 
-Note: the default initial state (stocks and CW pipeline) is that of report section 5.6 (`InitialStateParams`);
+Note: the default initial state (stocks and CW pipeline) is that of report section 5.5 (`InitialStateParams`);
 the hand table does not depend on it: it sets its own initial values explicitly.
 
 ## `tests/test_forecast.py` — Holt–Winters and MAD (step 3)
@@ -106,11 +106,11 @@ tuned yet, so tests set them explicitly (`tune-hw` is step 4).
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Recursion (4.17)–(4.19), MAD (4.21) | ŷ_t, ℓ, u, c, MAD after each of 3 weeks match the hand table to 1e-12 | `test_recursion_hand_table` | ✅ |
+| 1 | Recursion (4.15)–(4.17), MAD (4.19) | ŷ_t, ℓ, u, c, MAD after each of 3 weeks match the hand table to 1e-12 | `test_recursion_hand_table` | ✅ |
 | 2 | Purely seasonal series | forecast error 0, ℓ constant, u = 0, c unchanged, MAD = 0 | `test_pure_seasonal_series_has_no_error` | ✅ |
-| 3 | h-step forecast (4.20) | (ℓ + h·u)·c_(t+h−m), h = m uses the freshly updated c_t; h ∉ [1; m] rejected | `test_multi_step_forecast` | ✅ |
-| 4 | MAD / σ_w (4.21) | σ_w = 1.25·MAD; MAD_0 is smoothed, not replaced | `test_mad_and_sigma` | ✅ |
-| 5 | D̂(H) of (4.22) | whole weeks summed, last week proportional; H outside [0; 7m] rejected | `test_cumulative_demand` | ✅ |
+| 3 | h-step forecast (4.18) | (ℓ + h·u)·c_(t+h−m), h = m uses the freshly updated c_t; h ∉ [1; m] rejected | `test_multi_step_forecast` | ✅ |
+| 4 | MAD / σ_w (4.19) | σ_w = 1.25·MAD; MAD_0 is smoothed, not replaced | `test_mad_and_sigma` | ✅ |
+| 5 | D̂(H) of (4.20) | whole weeks summed, last week proportional; H outside [0; 7m] rejected | `test_cumulative_demand` | ✅ |
 | 6 | Start from config | ℓ_0 = 7μ, u_0 = 0, MAD_0 = 0; week → month of its middle day; κ-scaled indices | `test_initial_state_from_config` | ✅ |
 | 7 | Invalid input | a, b, g unset or outside (0; 1), bad season, ℓ ≤ 0, y < 0 → `ValueError`; level driven ≤ 0 → `ForecastError` | `test_invalid_input` | ✅ |
 | 8 | Input season array is copied, not mutated | unchanged after updates | `test_does_not_mutate_input_season` | ✅ |
@@ -124,13 +124,13 @@ Observed: bias ≈ 0.08 SE, mean |e|/ŷ ≈ 0.10, σ_w / sd(e) ≈ 0.95.
 
 Expected s, S are literals from an independent script (own calendar and D̂(H), no shared code), k = 2,
 a = 0.2, b = 0.05, g = 0.1 (not tuned yet). Region 1 = Atlanta (L̄ = 1, σ_L = 0), region 0 = South Florida
-(L̄ = 1.5, σ_L = 0.5), CW (L̄ = 110.38, σ_L = 7.31 from (4.10)).
+(L̄ = 1.5, σ_L = 0.5), CW (L̄ = 110.38, σ_L = 7.31 from (section 4.2)).
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | s, S at start, MAD_0 = 0 (4.22)–(4.23) | Atlanta (2098; 3934), South Florida (2508; 4356), CW (106817; 112318) | `test_initial_levels` | ✅ |
+| 1 | s, S at start, MAD_0 = 0 (4.20)–(4.21) | Atlanta (2098; 3934), South Florida (2508; 4356), CW (106817; 112318) | `test_initial_levels` | ✅ |
 | 2 | s, S with forecast error (MAD = 100 → σ_w = 125) and with k = 0 | Atlanta (2365; 4201), SF (2626; 4474), CW (106862; 112362); k = 0 gives s = D̂(L̄ + R), S − s = D̂(R) ± 1 | `test_reorder_levels_with_forecast_error` | ✅ |
-| 3 | Order quantity (4.24) | IP < s → S − IP; IP = s and IP > s → 0; IP includes goods in transit (4.12)–(4.13) | `test_order_quantity_rule` | ✅ |
+| 3 | Order quantity (4.22) | IP < s → S − IP; IP = s and IP > s → 0; IP includes goods in transit (4.10)–(4.11) | `test_order_quantity_rule` | ✅ |
 | 4 | Weekly update (event 7) | day 0 sets the baseline only; no update on days 1–6; day 7, 14: y = increment of sales; s, S recomputed | `test_weekly_update_timing_and_observation` | ✅ |
 | 5 | CW input | the CW observes the sum of the regional q_i placed in the week, not its own orders; the accumulator is reset | `test_cw_forecasts_regional_orders` | ✅ |
 | 6 | Parameters, review periods | a, b, g, k = `None` → `ValueError`; R_r = R_c = 7 | `test_parameters_and_review_periods` | ✅ |
@@ -147,13 +147,13 @@ script (own calendar, exact decimals), f = 1.2.
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Buffers (2.3), (4.26)–(4.27) | Atlanta d_max 378.46, B = 909; South Florida (T_rep 2.5) 381.0, B = 1143; CW 987.756, B = 139 128 | `test_initial_buffers` | ✅ |
+| 1 | Buffers (2.2), (4.24) | Atlanta d_max 378.46, B = 909; South Florida (T_rep 2.5) 381.0, B = 1143; CW 987.756, B = 139 128 | `test_initial_buffers` | ✅ |
 | 2 | d_max window, rounding | flat demand; whole days plus a fractional last day; wrap over the year end; window longer than a year; ⌈·⌉ without float noise; f < 1 admissible | `test_d_max_window`, `test_buffer_size_rounds_up` | ✅ |
-| 3 | Order quantity (4.28) | max(0, B − IP); IP includes goods in transit; never negative | `test_order_quantity_rule` | ✅ |
+| 3 | Order quantity (4.25) | max(0, B − IP); IP includes goods in transit; never negative | `test_order_quantity_rule` | ✅ |
 | 4 | Parameters, review periods | f = `None` or f ≤ 0 → `ValueError`; regions every day, CW every R_c = 7 | `test_parameters_and_review_periods` | ✅ |
 | 5 | Full run with check | no `InvariantError`; every buffer (CW and 4 regions) is constant for the whole horizon | `test_buffers_are_static_on_a_full_run` | ✅ |
 
-Notes: rows 1–2 check the d_max window and rounding stated in report section 4.5 after (4.27).
+Notes: rows 1–2 check the d_max window and rounding stated in report section 4.5 after (4.24).
 **DBM removed (30.11, README, Pull rules):** with DBM every buffer went to B_min whatever f was, β(f) was flat and
 the calibration ended at the boundary f\* = 1; with static buffers β(f) and Ī(f) increase (`test_limits` row 3a).
 
@@ -163,16 +163,16 @@ Push and the temporary order-mean policy share `proportional_floor` and are both
 
 | # | Checked | Expected | Status |
 |---|---|---|---|
-| 1 | Push, proportional rule (4.25) | x_i = ⌊q_i·min(1, stock/Σq)⌋ exactly (Fractions); Σ x ≤ stock; leftover from rounding ≤ N − 1 units; hand cases (12, 20, 30, 40 of 51 → 6, 10, 15, 20) | ✅ `test_proportional_rule_on_shortage` |
+| 1 | Push, proportional rule (4.23) | x_i = ⌊q_i·min(1, stock/Σq)⌋ exactly (Fractions); Σ x ≤ stock; leftover from rounding ≤ N − 1 units; hand cases (12, 20, 30, 40 of 51 → 6, 10, 15, 20) | ✅ `test_proportional_rule_on_shortage` |
 | 2 | Push, no shortage | x_i = q_i for all regions (also stock = Σq); empty CW ships nothing | ✅ `test_no_shortage_fills_every_order` |
-| 3 | Pull, penetration order (4.29) | regions served in descending (B − IP)/B (Tampa, Atlanta, S. Florida, Orlando in the hand case); each filled to its order before the next; no shortage → x = q; a subset of regions | ✅ `test_pull_serves_regions_in_descending_penetration` |
+| 3 | Pull, penetration order (4.26) | regions served in descending (B − IP)/B (Tampa, Atlanta, S. Florida, Orlando in the hand case); each filled to its order before the next; no shortage → x = q; a subset of regions | ✅ `test_pull_serves_regions_in_descending_penetration` |
 | 4 | Pull, ties and zero stock | ties go to the lower region index; x = 0 when the CW is empty | ✅ `test_pull_ties_and_empty_cw` |
-| 5 | All rules | satisfy (4.14) on random inputs (integer, 0 ≤ x ≤ q, Σx ≤ stock; pull ships the whole stock on shortage) | ✅ `test_allocation_satisfies_the_cw_constraint` |
+| 5 | All rules | satisfy (4.12) on random inputs (integer, 0 ≤ x ≤ q, Σx ≤ stock; pull ships the whole stock on shortage) | ✅ `test_allocation_satisfies_the_cw_constraint` |
 
 ## `tests/test_limits.py` — limit cases (chapter 6)
 
 Full horizon, 2–3 replications from the verification streams (`VerifyParams.rep_offset = 3000`), push k = 0,
-pull f = 1 unless stated. The report table 6.5 (`verify`) runs the same cases with n₀ = 10 replications.
+pull f = 1 unless stated. The report table 6.4 (`verify`) runs the same cases with n₀ = 10 replications.
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
@@ -191,9 +191,9 @@ Notes: with static buffers both policies are monotone in their control parameter
 |---|---|---|---|---|
 | 1 | Tables 6.2 (trajectory, criteria) and 6.3 (rules) from `src/experiment/cases.py` | every row "так" (expected = obtained) | `test_hand_tables_match` | ✅ |
 | 2 | Mutations (phantom unit, hidden demand, hidden CW order, over-allocation on day 101) | each caught by the run-time checker on that day | `test_every_mutation_is_caught_on_its_day` | ✅ |
-| 3 | Table 6.4 counts | runs × T daily checks, > 0 allocation checks, 0 violations; cached runs not counted twice | `test_invariant_table_counts_every_check` | ✅ |
+| 3 | Section 6.5 counts | runs × T daily checks, > 0 allocation checks, 0 violations; cached runs not counted twice | `test_invariant_table_counts_every_check` | ✅ |
 
-## `tests/test_calibrate.py` — calibration (4.33) (step 4)
+## `tests/test_calibrate.py` — calibration (4.30) (step 4)
 
 Bisection on stub responses with known roots, then on the model with T = 730, T_w = 100, β\* = 0.99 so the
 push root is interior (tuned a, b, g from the defaults). tol = 1e-3.
@@ -234,7 +234,7 @@ T = 730, T_w = 100, push k = 0, pull f = 1.2, replication 0 (1 for row 3).
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
 | 1 | Opt-in | `Result` with and without a recorder is identical (both policies) | `test_recorder_does_not_change_the_run` | ✅ |
-| 2 | Agreement with the criteria | mean of the network on-hand over d ≥ T_w = Ī (4.31), of in-transit = Ī_tr (4.32), Σ lost, Σ sales / demand = β (4.30), CW orders | `test_series_agree_with_the_criteria` | ✅ |
+| 2 | Agreement with the criteria | mean of the network on-hand over d ≥ T_w = Ī (4.28), of in-transit = Ī_tr (4.29), Σ lost, Σ sales / demand = β (4.27), CW orders | `test_series_agree_with_the_criteria` | ✅ |
 | 3 | Demand split | daily sales + lost = input demand for every region and day; day-0 sales = min(D, I₀,i); stocks ≥ 0 | `test_daily_sales_and_losses_split_the_input_demand` | ✅ |
 | 4 | Pull snapshot | day-0 buffers B_CW = 139 128, B_region0 = 1143 (f = 1.2), every buffer constant over the run; push traces nothing extra | `test_pull_snapshot_traces_the_buffers` | ✅ |
 | 5 | CSV | `daily_state` round trip: T rows, columns equal the arrays | `test_csv_round_trip` | ✅ |
@@ -304,10 +304,10 @@ replications per point.
 ## Mapping to the report
 
 Chapter 6 tables are produced by `python -m src verify` (needs `outputs/calibration.json`) into
-`outputs/verify_*.csv` with Ukrainian headers, plus `figures/fig6_2_monotonicity.png`:
+`outputs/verify_*.csv` with Ukrainian headers, plus `figures/fig6_1_monotonicity.png`:
 6.1 input check (`check-inputs`), 6.2 hand trajectory and criteria (`cases.DET_*`), 6.3 control rules
 (`cases`), 6.4 invariant checks of every verification run and mutations, 6.5 limit cases, Little's law (6.1),
-monotonicity (figure 6.2), number of replications (6.2), confidence intervals (6.3). The hand values live in
+monotonicity (figure 6.1), number of replications (6.2), confidence intervals (6.3). The hand values live in
 `src/experiment/cases.py` and are shared with `test_deterministic` and `test_verify`. Tests and this plan stay
 in English.
 

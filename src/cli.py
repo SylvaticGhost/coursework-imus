@@ -3,7 +3,7 @@
 check-inputs   sample check of the input generators
 tune-hw        Holt–Winters constants a, b, g (forecast/tune.py)
 welch          warm-up length by Welch's procedure (experiment/welch.py)
-calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (4.33))
+calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (4.30))
 run            both policies on common random numbers, criteria with confidence intervals
 verify         chapter 6: hand cases, invariants, limit cases, Little's law, monotonicity, n
 doe            chapter 7: full factorial 2³ with re-calibration in every point, regression, ANOVA
@@ -262,7 +262,7 @@ def verify_cmd(args: argparse.Namespace) -> int:
     h, rows, E_ceil = v.little_table()
     tables["verify_6_7_little.csv"] = (h, rows)
     h, rows, data = v.monotonicity()
-    tables["verify_fig6_2_monotonicity.csv"] = (h, rows)
+    tables["verify_fig6_1_monotonicity.csv"] = (h, rows)
     h, rows, n_req, crn = v.replications_table()
     tables["verify_6_8_replications.csv"] = (h, rows)
     n = max(n_req, cfg.verify.n0) if args.n is None else args.n
@@ -435,7 +435,7 @@ def _parser() -> argparse.ArgumentParser:
     p.set_defaults(func=run_cmd)
 
     p = sub.add_parser("verify", parents=[common, horizon],
-                       help="chapter 6 tables and figure 6.2 -> outputs/verify_*.csv, figures/fig6_2_monotonicity.png")
+                       help="chapter 6 tables and figure 6.1 -> outputs/verify_*.csv, figures/fig6_1_monotonicity.png")
     p.add_argument("--n", type=int, default=None,
                    help="replications for the confidence intervals (default: n required by (6.2))")
     p.add_argument("--calibration", type=Path, default=None,

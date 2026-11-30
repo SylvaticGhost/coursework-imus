@@ -1,4 +1,4 @@
-"""Calibration to the target fill rate (report (4.33), TEST_PLAN "test_calibrate").
+"""Calibration to the target fill rate (report (4.30), TEST_PLAN "test_calibrate").
 
 The bisection is tested on stub responses with known roots, then on the real model with a short
 horizon. Push uses the tuned a, b, g of the default configuration (`forecast/tune.py`).

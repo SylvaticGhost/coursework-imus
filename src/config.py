@@ -1,7 +1,7 @@
-﻿"""Model parameters (Tables 4.1 and 4.4 of the coursework report, IMUS).
+﻿"""Model parameters (Table 4.1 and sections 4.4–4.5 of the coursework report, IMUS).
 
 All numeric parameters are collected here; other modules contain no magic numbers.
-Names match the notation of Section 4 (see Table 5.2).
+Names match the notation of Section 4 (see Table 5.1).
 
 Classes are immutable (frozen). For the factorial experiment (Section 7), values
 are changed with dataclasses.replace, for example:
@@ -36,7 +36,7 @@ class Tri:
 
     @property
     def var(self) -> float:
-        """D = (a² + m² + b² − am − ab − mb) / 18 (4.10)."""
+        """D = (a² + m² + b² − am − ab − mb) / 18 (section 4.2)."""
         a, m, b = self.a, self.m, self.b
         return (a * a + m * m + b * b - a * m - a * b - m * b) / 18
 
@@ -103,7 +103,7 @@ class LeadTimeParams:
 
 @dataclass(frozen=True)
 class DeliveryParams:
-    """Delivery from CW to region i, days. Discrete uniform time on the given support (4.11)."""
+    """Delivery from CW to region i, days. Discrete uniform time on the given support (section 4.2)."""
 
     L_r: tuple[tuple[int, ...], ...] = ((1, 2), (1,), (1,), (1,))
 
@@ -118,7 +118,7 @@ class DeliveryParams:
         return sum(self.L_r[i]) / len(self.L_r[i])
 
     def sd(self, i: int) -> float:
-        """σ_L,i of the uniform delivery time of region i (0 for a constant, 0.5 for {1; 2}); used in (4.23)."""
+        """σ_L,i of the uniform delivery time of region i (0 for a constant, 0.5 for {1; 2}); used in (4.21)."""
         m = self.mean(i)
         return (sum((v - m) ** 2 for v in self.L_r[i]) / len(self.L_r[i])) ** 0.5
 
@@ -137,7 +137,7 @@ class PushParams:
     b: float | None = 0.001
     g: float | None = 0.048
     omega: float = 0.1
-    sigma_per_mad: float = 1.25      # σ / MAD for a normal law (4.21)
+    sigma_per_mad: float = 1.25      # σ / MAD for a normal law (4.19)
     k: float | None = None
 
     def __post_init__(self) -> None:
@@ -161,7 +161,7 @@ class PullParams:
 
     def __post_init__(self) -> None:
         if self.f is not None and self.f <= 0.0:
-            raise ValueError("f: requires f > 0 (2.3)")
+            raise ValueError("f: requires f > 0 (2.2)")
 
 
 @dataclass(frozen=True)
@@ -177,7 +177,7 @@ class HorizonParams:
 
 @dataclass(frozen=True)
 class InitialStateParams:
-    """Initial state of the network at t = 0 (report section 5.6).
+    """Initial state of the network at t = 0 (report section 5.5).
 
     Policy-independent: a region starts with `region_cover_days` of the mean demand of the first
     month on hand, I_0,i = 14·μ_i(1) = (3696, 3671, 1959, 1676); the CW with `cw_cover_days` of network
@@ -218,10 +218,10 @@ class TuneParams:
 
 @dataclass(frozen=True)
 class CalibrationParams:
-    """Calibration of the control parameter to β* by bisection (4.33), `experiment/calibrate.py`.
+    """Calibration of the control parameter to β* by bisection (4.30), `experiment/calibrate.py`.
 
     n_rep = 10: (6.2) on a pilot of 10 replications requires at most 9 (report section 6.7). The ranges bound the
-    bisection (report section 4.6). f may be below 1: d_max (4.27) is the peak-window demand, so the
+    bisection (report section 4.6). f may be below 1: d_max (4.24) is the peak-window demand, so the
     buffer at f = 1 already gives β ≈ 0.99 and β* = 0.95 needs f* ≈ 0.95. k may be negative: with tuned a, b, g push already
     gives β ≈ 0.98 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k* ≈ −0.4). Below
     k ≈ −2 the CW forecast of regional orders breaks down (`ForecastError`), hence the lower end −1.5.
@@ -253,9 +253,9 @@ class WelchParams:
     removes the annual season). The warm-up ends where the smoothed curve stays within `tol` (relative)
     of its long-run level, the mean of its second half. tol = 10 % is above the slow noise of the mean
     of 10 replications (the smoothed push curve wanders by about ±7 % because of the 110-day sea lead time).
-    The policies run at `k_mid`, `f_mid` (report section 5.6: k = 0, f = 1). The first `half_window`
+    The policies run at `k_mid`, `f_mid` (report section 5.5: k = 0, f = 1). The first `half_window`
     days use a symmetric window shortened to the available data; the last `half_window` days are not
-    smoothed (section 5.6, after (5.1)).
+    smoothed (section 5.5, after (5.1)).
     """
 
     n_rep: int = 10
@@ -313,7 +313,7 @@ class DoeParams:
     Factors (coded −1 / +1): X1 policy (push / pull); X2 variability of the sea transit, the spread
     factor c of `scenarios.spread_tri` (the mean of L_sea is unchanged, σ is multiplied by c); X3 the
     seasonality amplitude κ (4.3). Base level of X2 and X3: c = 1, κ = 1 (Table 4.1). In every point
-    k and f are re-calibrated to β* on replications 0 … n_rep − 1 (4.33); the response Ī is then
+    k and f are re-calibrated to β* on replications 0 … n_rep − 1 (4.30); the response Ī is then
     estimated on replications `rep_offset` … (disjoint from calibration 0+, tuning 1000+, Welch 2000+,
     verification 3000+). `alpha` is the significance level of the Cochran, Student and Fisher tests.
     """
@@ -380,12 +380,12 @@ class Config:
         return self.push.R_c
 
     def T_rep_region(self, i: int) -> float:
-        """T_rep,i = 1 + E[L_r,i] (4.26): 2 days; 2.5 for South Florida."""
+        """T_rep,i = 1 + E[L_r,i] (section 4.5): 2 days; 2.5 for South Florida."""
         return 1 + self.delivery.mean(i)
 
     @property
     def T_rep_cw(self) -> float:
-        """T_rep,CW = R_c + E[L_c] (4.26), ≈ 117 days."""
+        """T_rep,CW = R_c + E[L_c] (section 4.5), ≈ 117 days."""
         return self.push.R_c + self.leadtime.mean_L_c
 
 

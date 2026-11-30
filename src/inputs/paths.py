@@ -13,7 +13,7 @@ Indexing contract for the model (all arrays are 0-based; the report's day k = 1.
 * ``Lc[j]``: ⌈L_c⌉ of the batch ordered at the j-th CW review, held on day d = j·R_c,
   j = 0..⌈T/R_c⌉−1 (R_c = ``Config.R_c``, the same for both policies).
 * ``init_residual``: residual times of the initial CW pipeline, batches ordered on days −R_c,
-  −2R_c, … (initial state of report section 5.6).
+  −2R_c, … (initial state of report section 5.5).
 """
 
 from __future__ import annotations

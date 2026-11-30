@@ -1,7 +1,7 @@
 """Opt-in daily trace (`stats/recorder.py`, TEST_PLAN "test_recorder").
 
 The recorder must not change a run, and its series must agree with the criteria of the collector
-((4.30)–(4.32)) and with the input demand, recomputed independently.
+((4.27)–(4.29)) and with the input demand, recomputed independently.
 """
 
 from dataclasses import replace
@@ -48,11 +48,11 @@ def test_series_agree_with_the_criteria(policy):
     T_w = cfg.horizon.T_w
     k = slice(T_w, None)
     assert res.days == cfg.horizon.T - T_w
-    assert rec.on_hand_network[k].mean() == pytest.approx(res.I_mean, abs=1e-9)    # (4.31)
-    assert rec.in_transit_network[k].mean() == pytest.approx(res.I_tr, abs=1e-9)   # (4.32)
+    assert rec.on_hand_network[k].mean() == pytest.approx(res.I_mean, abs=1e-9)    # (4.28)
+    assert rec.in_transit_network[k].mean() == pytest.approx(res.I_tr, abs=1e-9)   # (4.29)
     assert rec.lost[:, k].sum() == res.lost
     assert (rec.sales[:, k].sum() + rec.lost[:, k].sum()) == res.demand
-    assert rec.sales[:, k].sum() / res.demand == pytest.approx(res.beta, abs=1e-12)   # (4.30)
+    assert rec.sales[:, k].sum() / res.demand == pytest.approx(res.beta, abs=1e-12)   # (4.27)
     assert rec.cw_orders[k].sum() == res.n_orders_cw
     assert rec.cw_orders.sum() == net.cw.n_orders
 
