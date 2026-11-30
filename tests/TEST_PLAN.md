@@ -55,9 +55,8 @@ Notes:
   −7, −14, …, each arriving ⌈L_c⌉ days after its order, lead times from the `init` stream).
 * **Row 14.** Covers the inputs only; the model-level check (both policies in one replication
   consume identical paths during a run) stays in `test_limits.py` row 4.
-* **Factor X4, number of regions N.** Not supported by the inputs yet: `REGIONS` and
-  `DemandParams` fix N = 4 and `STREAMS` only has `demand_0..3`. X4 as the mean CW lead time works.
-  Needed only if the experiment design picks N for X4.
+* **Factor X4** was dropped (2³ design, report chapter 7): N stays 4, which the inputs fix anyway
+  (`REGIONS`, `demand_0..3`).
 * **Day indexing.** The report counts days k = 1..T; `InputPaths` is 0-based (d = k − 1), see the
   module docstring of `src/inputs/paths.py`.
 
@@ -279,6 +278,22 @@ One chain (`tune-hw`, `welch`, `calibrate --policy push`, `run --f 1.2 --trace`)
 Notes: figure content (labels, colours) is not asserted, only that the files are produced; check them by eye.
 With static buffers pull settles on day ≈ 211 at f = 1 (README); see `outputs/welch.json`.
 
+## `tests/test_doe.py` — factorial experiment 2³ (chapter 7)
+
+Synthetic responses with known effects check the statistics; the model pipeline runs with T = 1095 and 2
+replications per point.
+
+| # | Checked | Expected | Test | Status |
+|---|---|---|---|---|
+| 1 | X2 level transform | `spread_tri(c)`: same mean, σ × c; c = 1 is the identity; c ≤ 0 → `ValueError` | `test_spread_keeps_the_mean_and_scales_the_sd` | ✅ |
+| 2 | Scenarios | only `sea_tri` and κ change; E[L_c] unchanged, σ[L_c] changed; bad coded level / `DoeParams` → `ValueError` | `test_scenario_changes_only_x2_and_x3` | ✅ |
+| 3 | Design | 8 distinct rows, Yates order, model columns orthogonal (ZᵀZ = 8·I) | `test_design_is_full_orthogonal_and_in_yates_order` | ✅ |
+| 4 | Regression and ANOVA | known b recovered within 5 s_b; significance pattern; Fisher adequate with df = 3; SS_j = N·n·b_j², F_j = t_j², SS add up; Δ(pull − push) of the reduced model | `test_analysis_recovers_known_effects_and_is_consistent` | ✅ |
+| 5 | Cochran | G_crit(0.05; 4 groups; 2 df) = 0.7679 (Cochran's table); one inflated row → not homogeneous | `test_cochran_critical_value_and_heterogeneous_variances` | ✅ |
+| 6 | Saturated model | all 8 significant → df_ad = 0, adequacy `None`; n < 2 → `ValueError` | `test_saturated_model_reports_fisher_as_not_applicable` | ✅ |
+| 7 | Model pipeline | rows in design order, push/pull alternate, every calibration `ROOT` with β ≥ β\*, CRN within a point, b1 < 0, result independent of workers | `test_doe_on_the_model_short_horizon` | ✅ |
+| 8 | Command `doe` | all report tables, `doe.json` and figure 7.1 written; 8·n rows in `doe_runs.csv` | `test_doe_command_writes_the_report_tables` | ✅ |
+
 ## Suggested additions (not in the original plan; need approval before writing)
 
 | Module | Proposed check |
@@ -295,3 +310,7 @@ Chapter 6 tables are produced by `python -m src verify` (needs `outputs/calibrat
 monotonicity (figure 6.2), number of replications (6.2), confidence intervals (6.3). The hand values live in
 `src/experiment/cases.py` and are shared with `test_deterministic` and `test_verify`. Tests and this plan stay
 in English.
+
+Chapter 7 tables are produced by `python -m src doe` into `outputs/doe_7_1_factors.csv` (table 7.1),
+`doe_7_2_calibration.csv` (7.2), `doe_7_3_matrix.csv` (7.3), `doe_7_4_anova.csv` (7.4), `doe_7_5_coefficients.csv`
+(7.5), the raw replications `doe_runs.csv` (appendix) and `figures/fig7_1_interactions.png`.

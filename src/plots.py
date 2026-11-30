@@ -164,6 +164,32 @@ def plot_monotonicity(data, outdir: Path) -> Path:
     return _finish(fig, axes.ravel(), outdir / "fig6_2_monotonicity.png")
 
 
+def plot_interactions(runs, analysis, outdir: Path) -> Path:
+    """Figure 7.1: interaction plots X1×X2 and X1×X3 for the response Ī.
+
+    Each point is the mean of Ī over the two levels of the other environment factor (2n observations);
+    bars are 95 % confidence intervals from the pooled variance s²_y of the design.
+    """
+    half = analysis.t_crit * np.sqrt(analysis.s2_y / (2 * analysis.n)) / 1e3
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.4), sharey=True)
+    panels = ((1, "spread", "c (варіативність морського транзиту, X2)", "а) взаємодія X1×X2"),
+              (2, "kappa", "κ (амплітуда сезонності, X3)", "б) взаємодія X1×X3"))
+    for ax, (col, attr, xlabel, title) in zip(axes, panels):
+        for policy in ("push", "pull"):
+            levels = sorted({getattr(r, attr) for r in runs})
+            means = [np.mean([v for r, v in zip(runs, analysis.mean)
+                              if r.policy == policy and getattr(r, attr) == lv]) / 1e3 for lv in levels]
+            ax.errorbar(levels, means, yerr=half, marker="o", capsize=3, color=POLICY_COLOR[policy],
+                        label=POLICY_LABEL[policy])
+            ax.set_xticks(levels, [f"{lv:g}".replace(".", ",") for lv in levels])
+        ax.set_xlabel(xlabel)
+        ax.set_title(title, fontsize=10)
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("Ī, тис. од.")
+    axes[0].legend(frameon=False)
+    return _finish(fig, axes, outdir / "fig7_1_interactions.png")
+
+
 def read_columns(path: Path) -> dict[str, np.ndarray]:
     """CSV with a header row -> {column: float array}; empty cells become NaN."""
     import csv

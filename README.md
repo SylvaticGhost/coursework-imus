@@ -37,14 +37,18 @@ Two replenishment policies share one model and differ only in the control subsys
 **Criteria** (over days T_w+1 … T): fill rate **β** (4.30) and mean on-hand inventory **Ī** of the
 network (4.31); in-transit inventory Ī_tr (4.32) is reported separately. The policies are compared
 at **equal service level**: k and f are calibrated by bisection so that β = β\* = 0.95 (4.33), then
-Ī is the response of a 2⁴ factorial experiment:
+Ī is the response of a full 2³ factorial experiment (report chapter 7), with k and f re-calibrated in every
+point:
 
-| Factor | Meaning |
-|---|---|
-| X1 | policy (push / pull) |
-| X2 | sea lead-time variability (high level: route around Africa, +10–14 days) |
-| X3 | seasonality amplitude κ (4.3) |
-| X4 | number of regions N or mean CW lead time |
+| Factor | Meaning | −1 / +1 |
+|---|---|---|
+| X1 | policy | push / pull |
+| X2 | spread of the sea transit around its unchanged mean, L' = μ + c·(L − μ) | c = 0.5 / 1.5 |
+| X3 | seasonality amplitude κ (4.3) | 0.5 / 1.5 |
+
+X4 (number of regions or mean CW lead time) was dropped on 30.11: changing N redistributes demand,
+buffers and allocation, and a mean shift of the sea transit (route around Africa) is absorbed by both
+policies (it only moves Ī_tr), see "Factorial experiment" below.
 
 The model is formalized as a stochastic timed Petri net with priorities, inhibitor arcs and
 marking-dependent arc multiplicities (4.1)–(4.16); the balance invariants (4.15)–(4.16) are checked
@@ -71,7 +75,8 @@ CLI `python -m src ...`). Re-run `pip install -e .` if you add a new sub-package
 | `python -m src check-inputs` | input generators vs theory → `outputs/inputs_check.csv`, histograms in `figures/inputs_*.png` |
 | `make tune-hw` | Holt–Winters a, b, g on pilot replications → `outputs/tune_hw.json` |
 | `make welch` | pilot runs, annual moving average, suggested warm-up → `outputs/welch.csv`, `welch.json` |
-| `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`); the 2⁴ design (`doe`) is chapter 7 and not written |
+| `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`), then `doe` |
+| `make doe` | `python -m src doe`: chapter 7, 2³ design with re-calibration in every point, regression, ANOVA → `outputs/doe_runs.csv`, `doe_7_1 … 7_5_*.csv` (report tables), `doe.json`, `figures/fig7_1_interactions.png`; `--reps` = replications per point, `--workers` up to 4 |
 | `make run` | `python -m src run`: both policies on common random numbers, n replications, 95 % confidence intervals → `outputs/run_summary.csv`; θ comes from `calibration.json`, or `--k` / `--f` |
 | `make figures` | `python -m src.plots`: Welch, calibration and trajectory figures (Ukrainian) from the data files into `figures/` |
 | `python -m src verify` | chapter 6: hand cases, mutations, invariant counts, limit cases, Little's law, monotonicity, number of replications, intervals → `outputs/verify_*.csv`, `verify.json`, `figures/fig6_2_monotonicity.png` (needs `calibration.json`; `--workers`, `--reps` = n₀, `--n`) |
@@ -95,7 +100,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 ├── pyproject.toml
 ├── src/                         # the package, imported as `src`
 │   ├── config.py                # dataclasses with Tables 4.1 and 4.4 parameters
-│   ├── scenarios.py             # factor levels X1–X4 → modified copy of config
+│   ├── scenarios.py             # factor levels X2, X3 → modified copy of config (spread_tri, scenario)
 │   ├── rng.py                   # separate random stream per input process (CRN)
 │   ├── inputs/
 │   │   ├── calendar.py          # day → month, s_m(k), scaling κ (4.2)–(4.3)
@@ -126,10 +131,10 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   ├── policies.py          # registry push / pull, θ = k / f, `with_theta`, `make_policy`
 │   │   ├── replications.py      # n replications, multiprocessing, confidence intervals
 │   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.33), saved calibrations
-│   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7, not written)
+│   │   ├── doe.py               # 2³ design, runs with re-calibration, Cochran/Student/Fisher, ANOVA (chapter 7)
 │   │   └── welch.py             # pilot runs, moving average, warm-up length (section 5.6)
 │   ├── plots.py                 # figures for chapters 5–7 as PNG (Ukrainian), `python -m src.plots`
-│   └── cli.py                   # python -m src check-inputs|tune-hw|welch|calibrate|run (doe: chapter 7)
+│   └── cli.py                   # python -m src check-inputs|tune-hw|welch|calibrate|run|verify|doe
 ├── tests/                       # = chapter 6 of the report
 │   ├── TEST_PLAN.md             # verification plan: every check, tolerance, test, status
 │   ├── test_generators.py       # means, σ, K-S for the distributions
@@ -197,6 +202,8 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | (6.1) | Little's law for the in-transit stock | `experiment/verify.py` | `Verifier.little_table` | ✅ |
 | (6.2)–(6.3) | number of replications, confidence interval | `experiment/verify.py`, `experiment/replications.py` | `Verifier.replications_table`, `summarize` | ✅ |
 | (4.33) | calibration β(θ) = β\* by bisection, CRN, n replications | `experiment/calibrate.py` | `calibrate`, `evaluate`, `bisect_smallest`, `build_paths`; `CalibrationParams` in `config.py`; `save_calibrations`, `load_calibrations`, `apply_calibrations` | ✅ |
+| — | factor levels X2 (spread of L_sea, same mean) and X3 (κ) | `scenarios.py` | `spread_tri`, `factor_values`, `scenario`; `DoeParams` in `config.py` | ✅ |
+| (7.1)–(7.5) | 2³ design, regression coefficients, Cochran, Student, Fisher, ANOVA | `experiment/doe.py` | `design_matrix`, `effect_columns`, `run_doe`, `analyse`, `cochran_critical`, `Analysis.policy_difference` | ✅ |
 | — | daily trace of a run (opt-in, no effect on results) | `stats/recorder.py` | `Recorder`; `Policy.snapshot` (pull: B) | ✅ |
 | — | replications, t confidence intervals, workers | `experiment/replications.py` | `run_replications`, `Sample.summary`, `summarize`, `daily_network_on_hand` | ✅ |
 | section 1.2 | warm-up length by Welch's procedure | `experiment/welch.py` | `welch`, `moving_average`, `settling_day`, `recommended_warmup`; `WelchParams` in `config.py` | ✅ |
@@ -218,9 +225,10 @@ Implementation order (matches the weekly plan):
 1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
 2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
 3. [x] `forecast` + `push`, then `pull`
-4. [x] `cli`, `welch`, `recorder` (+ `replications`, plots); `doe` and `scenarios` belong to chapter 7
+4. [x] `cli`, `welch`, `recorder` (+ `replications`, plots)
 5. [x] chapter 6: `experiment/cases.py`, `experiment/verify.py`, command `verify`, `tests/test_limits.py`,
    `tests/test_verify.py`; invariant-check counters in `Network`
+6. [x] chapter 7: `scenarios.py`, `experiment/doe.py`, command `doe`, figure 7.1, `tests/test_doe.py`
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
@@ -281,6 +289,19 @@ range the result has status `LOWER_BOUND` and is reported as such, never extrapo
 tuned a, b, g, β ≈ 0.98 at k = 0, so the root of (4.33) is a *negative* safety factor, k\* ≈ −0.39 (10
 replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (report section 4.6,
 allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** f\* ≈ 0.921 (10 replications: β = 0.9502, Ī ≈ 10 200).
+
+Factorial experiment (`experiment/doe.py`, command `doe`, report chapter 7): full 2³ design in the standard
+(Yates) order, x1 = −1 push / +1 pull. In each (X2, X3) point both policies are calibrated to β\* on replications
+0 … 9 (common paths), and Ī at θ\* is estimated on replications 4000 … 4009 (`DoeParams.rep_offset`), again common
+to both policies. X2 scales the triangular sea transit around its mean (`spread_tri`), so E[L_c] = 110.4 d at both
+levels and σ[L_c] = 5.4 / 9.7 d (7.3 at the base); push takes the new σ into s and S through (4.23),
+the pull buffer (4.26) does not depend on σ. Processing: Cochran → coefficients → Student (α = 0.05) → Fisher for the reduced model (the saturated
+model has no degrees of freedom left) → ANOVA, with SS_j = N·n·b_j². Result (n = 10, ≈ 1 min with 2 workers):
+variances homogeneous (G = 0.21 < 0.29); significant b0 = 13 367, b1 = −2 601, b2 = 1 135, b3 = 1 081,
+b13 = 746; the reduced model is adequate (F = 0.66 < 2.73); pull needs 6.7 thousand units less stock at κ = 0.5
+and 3.7 thousand at κ = 1.5, independent of X2. On the evaluation replications push reaches β = 0.946–0.949
+(calibrated 0.950); raising push to exactly 0.95 would add at most ≈ 320 units, so the comparison slightly
+favours push.
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

@@ -78,7 +78,8 @@ class LeadTimeParams:
     p_insp: float = 0.03
     insp_tri: Tri = Tri(1.0, 6.0, 14.0)
     L_port: float = 1.0
-    # Constant added to the sea transit (factor X2, route around Africa); 0 at the base level.
+    # Constant added to the sea transit (limit case "route around Africa" of chapter 6); 0 at the base
+    # level. Factor X2 of chapter 7 changes the spread of `sea_tri` instead (scenarios.py).
     sea_shift: float = 0.0
 
     def __post_init__(self) -> None:
@@ -291,7 +292,7 @@ class VerifyParams:
     k_low: float = -1.5
     f_high: float = 4.0
     f_low: float = 0.5
-    sea_shift: float = 12.0          # high level of X2: route around Africa (+10–14 days)
+    sea_shift: float = 12.0          # limit case: route around Africa (+10–14 days), Little's law check
     demand_scale: float = 2.0
     k_grid: tuple[float, ...] = (-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
     f_grid: tuple[float, ...] = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.4, 1.6, 2.0)
@@ -303,6 +304,35 @@ class VerifyParams:
             raise ValueError("verify: requires n0 >= 2 and rep_offset >= 0")
         if self.eps_beta <= 0 or self.eps_rel <= 0:
             raise ValueError("verify: precisions must be positive")
+
+
+@dataclass(frozen=True)
+class DoeParams:
+    """Full factorial design 2³ of chapter 7 (`scenarios.py`, `experiment/doe.py`, command `doe`).
+
+    Factors (coded −1 / +1): X1 policy (push / pull); X2 variability of the sea transit, the spread
+    factor c of `scenarios.spread_tri` (the mean of L_sea is unchanged, σ is multiplied by c); X3 the
+    seasonality amplitude κ (4.3). Base level of X2 and X3: c = 1, κ = 1 (Table 4.1). In every point
+    k and f are re-calibrated to β* on replications 0 … n_rep − 1 (4.33); the response Ī is then
+    estimated on replications `rep_offset` … (disjoint from calibration 0+, tuning 1000+, Welch 2000+,
+    verification 3000+). `alpha` is the significance level of the Cochran, Student and Fisher tests.
+    """
+
+    sea_spread: tuple[float, float] = (0.5, 1.5)
+    kappa: tuple[float, float] = (0.5, 1.5)
+    n_rep: int = 10
+    rep_offset: int = 4000
+    alpha: float = 0.05
+
+    def __post_init__(self) -> None:
+        if any(c <= 0 for c in self.sea_spread) or not self.sea_spread[0] < self.sea_spread[1]:
+            raise ValueError("sea_spread: requires 0 < low < high")
+        if any(k < 0 for k in self.kappa) or not self.kappa[0] < self.kappa[1]:
+            raise ValueError("kappa: requires 0 <= low < high")
+        if self.n_rep < 2 or self.rep_offset < 0:
+            raise ValueError("doe: requires n_rep >= 2 and rep_offset >= 0")
+        if not 0.0 < self.alpha < 1.0:
+            raise ValueError("alpha: requires 0 < alpha < 1")
 
 
 @dataclass(frozen=True)
@@ -336,6 +366,7 @@ class Config:
     tune: TuneParams = field(default_factory=TuneParams)
     welch: WelchParams = field(default_factory=WelchParams)
     verify: VerifyParams = field(default_factory=VerifyParams)
+    doe: DoeParams = field(default_factory=DoeParams)
     random: RandomParams = field(default_factory=RandomParams)
     check: CheckParams = field(default_factory=CheckParams)
 
