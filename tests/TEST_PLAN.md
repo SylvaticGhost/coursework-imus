@@ -148,8 +148,8 @@ script (own calendar, exact decimals), f = 1.2.
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Buffers (2.3), (4.26)–(4.27) | Atlanta d_max 378.46, B = 909; South Florida (T_rep 2.5) 381.0, B = 1143; CW 987.756, B = 139 128 | `test_initial_buffers` | ✅ |
-| 2 | d_max window, rounding | flat demand; whole days plus a fractional last day; wrap over the year end; window longer than a year; ⌈·⌉ without float noise; f < 1 admissible | `test_d_max_window`, `test_buffer_size_rounds_up` | ✅ |
+| 1 | Buffers (2.3), (4.26)–(4.27) | Atlanta (T_rep 2) d_max 378.46, B = 909; South Florida (T_rep 3) 381.0, B = 1372; CW (T_rep 118) 987.295, B = 139 801 | `test_initial_buffers` | ✅ |
+| 2 | d_max window, rounding | flat demand; whole-day window; wrap over the year end; window longer than a year; fractional T_rep → `ValueError`; ⌈·⌉ without float noise; f < 1 admissible | `test_d_max_window`, `test_buffer_size_rounds_up` | ✅ |
 | 3 | Order quantity (4.28) | max(0, B − IP); IP includes goods in transit; never negative | `test_order_quantity_rule` | ✅ |
 | 4 | Parameters, review periods | f = `None` or f ≤ 0 → `ValueError`; regions every day, CW every R_c = 7 | `test_parameters_and_review_periods` | ✅ |
 | 5 | Full run with check | no `InvariantError`; every buffer (CW and 4 regions) is constant for the whole horizon | `test_buffers_are_static_on_a_full_run` | ✅ |
@@ -237,7 +237,7 @@ T = 730, T_w = 100, push k = 0, pull f = 1.2, replication 0 (1 for row 3).
 | 1 | Opt-in | `Result` with and without a recorder is identical (both policies) | `test_recorder_does_not_change_the_run` | ✅ |
 | 2 | Agreement with the criteria | mean of the network on-hand over d ≥ T_w = Ī (4.31), of in-transit = Ī_tr (4.32), Σ lost, Σ sales / demand = β (4.30), CW orders | `test_series_agree_with_the_criteria` | ✅ |
 | 3 | Demand split | daily sales + lost = input demand for every region and day; day-0 sales = min(D, I₀,i); stocks ≥ 0 | `test_daily_sales_and_losses_split_the_input_demand` | ✅ |
-| 4 | Pull snapshot | day-0 buffers B_CW = 139 128, B_region0 = 1143 (f = 1.2), every buffer constant over the run; push traces nothing extra | `test_pull_snapshot_traces_the_buffers` | ✅ |
+| 4 | Pull snapshot | day-0 buffers B_CW = 139 801, B_region0 = 1372 (f = 1.2), every buffer constant over the run; push traces nothing extra | `test_pull_snapshot_traces_the_buffers` | ✅ |
 | 5 | CSV | `daily_state` round trip: T rows, columns equal the arrays | `test_csv_round_trip` | ✅ |
 
 ## `tests/test_replications.py` — replications and intervals (step 4)
@@ -277,7 +277,7 @@ One chain (`tune-hw`, `welch`, `calibrate --policy push`, `run --f 1.2 --trace`)
 | 7 | Plot functions | the three figure functions write non-empty PNGs from synthetic data | `test_figures_from_synthetic_data` | ✅ |
 
 Notes: figure content (labels, colours) is not asserted, only that the files are produced; check them by eye.
-With static buffers pull settles on day ≈ 211 at f = 1 (README); see `outputs/welch.json`.
+With static buffers pull settles on day ≈ 206 at f = 1 (README); see `outputs/welch.json`.
 
 ## Suggested additions (not in the original plan; need approval before writing)
 

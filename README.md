@@ -254,14 +254,14 @@ although orders arrive after ⌈L_c⌉ (≈ 110.9 days on average; section 4.4 s
 by the calibration of k); no clamping at 0.
 
 Pull rules (report section 4.5; `policies/pull.py` docstring): every buffer is static, B = ⌈f·d_max·T_rep⌉;
-d_max (4.27) for a fractional T_rep gives the last day of the window the weight T_rep − ⌊T_rep⌋ and treats the
-year as periodic; f > 0 may be below 1 (d_max is the peak-window demand); the allocation (4.29) ranks regions by
+T_rep (4.26) is rounded up to whole days (2, 3 for South Florida, 118 for the CW), so the d_max window (4.27)
+holds whole days and treats the year as periodic; f > 0 may be below 1 (d_max is the peak-window demand); the allocation (4.29) ranks regions by
 (B − IP)/B (inventory position), ties go to the lower region index.
 **DBM removed (30.11).** With Dynamic Buffer Management the "too much green" rule drove every buffer to the floor
 B_min = ⌈d_max·T_rep⌉ whatever f was, so β(f) was flat and not monotone (0.989–0.998) and (4.33) ended at the
 boundary f\* = 1 with β ≈ 0.989 ≠ β\* (the policies were not compared at equal service). Mean demand has no
 trend, so DBM had nothing to adapt to; the static buffer is its steady-state equivalent (report section 3.7).
-Now β(f) and Ī(f) increase strictly (figure 6.1), f\* ≈ 0.92, and Welch settles pull at f = 1 on day ≈ 211.
+Now β(f) and Ī(f) increase strictly (figure 6.1), f\* ≈ 0.92, and Welch settles pull at f = 1 on day ≈ 206.
 
 Holt–Winters tuning (`forecast/tune.py`, command `tune-hw`):
 a, b, g minimise the mean squared one-step error of the weekly regional demand (same week alignment as push)
@@ -276,11 +276,11 @@ g = 0.048, stored as the defaults of `PushParams` (a test re-runs the tuning and
 Calibration (`experiment/calibrate.py`, command `calibrate`):
 bisection on k ∈ [−1.5, 6] (push) or f ∈ [0.5, 4] (pull) for β\* = 0.95, same input paths for every iteration and
 both policies, β and Ī averaged over n replications (`CalibrationParams.n_rep = 10`; (6.2)
-requires at most 9, report section 6.7). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
+requires at most 8, report section 6.7). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
 range the result has status `LOWER_BOUND` and is reported as such, never extrapolated. **Push:** with the
 tuned a, b, g, β ≈ 0.98 at k = 0, so the root of (4.33) is a *negative* safety factor, k\* ≈ −0.39 (10
 replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (report section 4.6,
-allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** f\* ≈ 0.921 (10 replications: β = 0.9502, Ī ≈ 10 200).
+allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** f\* ≈ 0.915 (10 replications: β = 0.9503, Ī ≈ 10 200).
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days

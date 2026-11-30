@@ -7,8 +7,8 @@ forecast and no random numbers are used. Regions order every day, the CW every R
 buffer (4.28). The CW stock is shared in the order of buffer penetration (4.29).
 
 Rules fixed in report section 4.5:
-  * d_max (4.27) for a fractional T_rep: the last day of the window enters with the weight
-    T_rep − ⌊T_rep⌋ (a true average over T_rep days); the year is periodic, windows may wrap;
+  * T_rep (4.26) is rounded up to whole days, so the d_max window (4.27) holds whole days; the year
+    is periodic, windows may wrap;
   * f > 0 may be below 1: d_max is the peak-window demand, so B at f < 1 still exceeds the mean demand
     over T_rep;
   * ties in (4.29) are broken by region index.
@@ -17,7 +17,7 @@ Rules fixed in report section 4.5:
 from __future__ import annotations
 
 from fractions import Fraction
-from math import ceil, floor
+from math import ceil
 
 import numpy as np
 
@@ -27,23 +27,24 @@ from .base import Policy
 _ROUND_DIGITS = 9        # guards ceil() against float noise on products that are integers in exact arithmetic
 
 
-def d_max(mu_daily, T_rep: float) -> float:
-    """Largest mean daily demand over a window of T_rep days (4.27).
+def d_max(mu_daily, T_rep: int) -> float:
+    """Largest mean daily demand over a window of T_rep whole days (4.27).
 
     `mu_daily` holds μ(k) for one year (days 0 … 364); the year repeats, so windows may wrap around
-    its end. A fractional part of T_rep weights the last day of the window.
+    its end. T_rep is an integer number of days (4.26).
     """
+    if int(T_rep) != T_rep or T_rep < 1:
+        raise ValueError(f"T_rep: a positive whole number of days, got {T_rep}")
+    n = int(T_rep)
     mu = np.asarray(mu_daily, dtype=float)
-    n, frac = int(floor(T_rep)), T_rep - floor(T_rep)
     length = len(mu)
-    ext = np.tile(mu, 2 + (n + 1) // length)               # enough periods for the longest window
+    ext = np.tile(mu, 2 + n // length)                     # enough periods for the longest window
     cum = np.concatenate(([0.0], np.cumsum(ext)))
     t = np.arange(length)
-    sums = cum[t + n] - cum[t] + frac * ext[t + n]
-    return float(sums.max() / T_rep)
+    return float((cum[t + n] - cum[t]).max() / n)
 
 
-def buffer_size(mu_daily, T_rep: float, f: float) -> int:
+def buffer_size(mu_daily, T_rep: int, f: float) -> int:
     """B = ⌈f·d_max·T_rep⌉, formula (2.3) with T_rep from (4.26) and d_max from (4.27)."""
     return ceil(round(f * d_max(mu_daily, T_rep) * T_rep, _ROUND_DIGITS))
 

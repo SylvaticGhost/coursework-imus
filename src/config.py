@@ -219,7 +219,7 @@ class TuneParams:
 class CalibrationParams:
     """Calibration of the control parameter to β* by bisection (4.33), `experiment/calibrate.py`.
 
-    n_rep = 10: (6.2) on a pilot of 10 replications requires at most 9 (report section 6.7). The ranges bound the
+    n_rep = 10: (6.2) on a pilot of 10 replications requires at most 8 (report section 6.7). The ranges bound the
     bisection (report section 4.6). f may be below 1: d_max (4.27) is the peak-window demand, so the
     buffer at f = 1 already gives β ≈ 0.99 and β* = 0.95 needs f* ≈ 0.95. k may be negative: with tuned a, b, g push already
     gives β ≈ 0.98 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k* ≈ −0.4). Below
@@ -348,14 +348,14 @@ class Config:
         """CW review period R_c, days; the same for both policies (Table 3.2, event 6)."""
         return self.push.R_c
 
-    def T_rep_region(self, i: int) -> float:
-        """T_rep,i = 1 + E[L_r,i] (4.26): 2 days; 2.5 for South Florida."""
-        return 1 + self.delivery.mean(i)
+    def T_rep_region(self, i: int) -> int:
+        """T_rep,i = ⌈1 + E[L_r,i]⌉ (4.26): 2 days; 3 for South Florida (E[L_r] = 1.5)."""
+        return ceil(1 + self.delivery.mean(i))
 
     @property
-    def T_rep_cw(self) -> float:
-        """T_rep,CW = R_c + E[L_c] (4.26), ≈ 117 days."""
-        return self.push.R_c + self.leadtime.mean_L_c
+    def T_rep_cw(self) -> int:
+        """T_rep,CW = ⌈R_c + E[L_c]⌉ (4.26) = ⌈117.38⌉ = 118 days."""
+        return ceil(self.push.R_c + self.leadtime.mean_L_c)
 
 
 DEFAULT = Config()

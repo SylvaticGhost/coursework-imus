@@ -109,7 +109,7 @@ PUSH_HAND_LEVELS = {1: (2098, 3934), 0: (2508, 4356), None: (106817, 112318)}
 
 # pull buffer B (2.3), (4.26)–(4.27) at f = 1.2; node None = CW
 PULL_HAND_F = 1.2
-PULL_HAND_BUFFERS = {1: 909, 0: 1143, None: 139128}
+PULL_HAND_BUFFERS = {1: 909, 0: 1372, None: 139801}
 
 # allocation under CW shortage
 ALLOC_PUSH_ORDERS = {0: 12, 1: 20, 2: 30, 3: 40}

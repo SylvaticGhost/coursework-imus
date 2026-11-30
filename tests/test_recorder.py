@@ -70,7 +70,7 @@ def test_daily_sales_and_losses_split_the_input_demand():
 # 4 ------------------------------------------------------------------------------------------
 def test_pull_snapshot_traces_the_buffers():
     cfg, _, rec, _ = _run("pull")
-    assert rec.extra["B_cw"][0] == 139128 and rec.extra["B_r0"][0] == 1143    # initial buffers, f = 1.2
+    assert rec.extra["B_cw"][0] == 139801 and rec.extra["B_r0"][0] == 1372    # initial buffers, f = 1.2
     for key in ("B_cw", *(f"B_r{i}" for i in range(cfg.N))):
         assert (rec.extra[key] == rec.extra[key][0]).all()                   # static buffers
     _, _, push_rec, _ = _run("push")

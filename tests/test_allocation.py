@@ -77,8 +77,9 @@ def test_pull_serves_regions_in_descending_penetration():
     assert 0 < x[1] < orders[1]
     x = policy.allocate(orders, sum(orders.values()), regions)            # no shortage: everyone in full
     assert x == orders
-    x = policy.allocate({0: orders[0], 3: orders[3]}, 150, regions)       # only some regions ordered
-    assert x == {0: orders[0], 3: 150 - orders[0]}                        # S. Florida (0.125) before Orlando (0.036)
+    stock = orders[0] + orders[3] // 2
+    x = policy.allocate({0: orders[0], 3: orders[3]}, stock, regions)     # only some regions ordered
+    assert x == {0: orders[0], 3: stock - orders[0]}                      # S. Florida before Orlando
     assert 0 < x[3] < orders[3]
 
 

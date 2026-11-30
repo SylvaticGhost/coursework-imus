@@ -80,7 +80,7 @@ use forward-slash-safe paths.
 `tests/` mirrors chapter 6 of the report ("verification"): generators (mean, σ, K-S),
 deterministic hand-computed trajectory, balance invariants on random runs, CW-shortage allocation
 for (4.25) and (4.29), and limit cases (huge buffer → β→1, zero buffer → β→0). Write the test with
-the module it covers. Known anchors: E[L_c] ≈ 110.4 d, σ[L_c] ≈ 7.3 d, T_rep,CW ≈ 117.4 d,
+the module it covers. Known anchors: E[L_c] ≈ 110.4 d, σ[L_c] ≈ 7.3 d, T_rep,CW = 118 d (rounded up),
 E[L_r] = 1 d (1.5 d South Florida), NB demand with E = μ_i(k), σ = 0.3·μ_i(k).
 
 **[tests/TEST_PLAN.md](tests/TEST_PLAN.md) is the detailed test specification** (every check, expected value,

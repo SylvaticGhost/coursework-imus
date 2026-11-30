@@ -2,7 +2,7 @@
 
 The tests fix f = 1.2. Expected d_max and B come from an
 independent script (own calendar, exact decimal arithmetic, own window sum, no code shared with the
-module). T_rep: 2 days (Atlanta), 2.5 days (South Florida), 7 + 110.3767 = 117.3767 days (CW).
+module). T_rep = ⌈1 + E[L_r]⌉: 2 days (Atlanta), 3 days (South Florida); ⌈7 + 110.3767⌉ = 118 days (CW).
 """
 
 from dataclasses import replace
@@ -29,8 +29,8 @@ def _node(policy, index):
 # 1 ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("index, d_exp, B", [
     (ATLANTA, 378.46, 909),                    # December, 1.27·298; B = ⌈1.2·756.92⌉
-    (SOUTH_FLORIDA, 381.0, 1143),              # T_rep = 2.5: ⌈1.2·952.5⌉
-    (None, 987.7559401357453, 139128),         # CW: 117.38-day window over Σμ
+    (SOUTH_FLORIDA, 381.0, 1372),              # T_rep = 3: ⌈1.2·1143⌉
+    (None, 987.2947457627123, 139801),         # CW: 118-day window over Σμ
 ])
 def test_initial_buffers(index, d_exp, B):
     policy = Pull(CFG)
@@ -43,10 +43,10 @@ def test_initial_buffers(index, d_exp, B):
 
 # 2 ------------------------------------------------------------------------------------------
 def test_d_max_window():
-    assert d_max(np.full(365, 7.0), 2.5) == pytest.approx(7.0)         # flat demand
+    assert d_max(np.full(365, 7.0), 3) == pytest.approx(7.0)           # flat demand
     mu = np.zeros(365)
     mu[10], mu[11] = 100.0, 200.0
-    assert d_max(mu, 2.5) == pytest.approx((100 + 200 + 0.5 * 0) / 2.5)   # whole days plus half of the next
+    assert d_max(mu, 3) == pytest.approx((100 + 200) / 3)              # whole-day window
     assert d_max(mu, 2.0) == pytest.approx(150.0)
     mu = np.zeros(365)
     mu[364], mu[0] = 50.0, 70.0
@@ -57,10 +57,12 @@ def test_d_max_window():
 
 def test_buffer_size_rounds_up():
     mu = np.full(365, 10.0)
-    assert buffer_size(mu, 2.5, 1.0) == 25                             # exactly 25: no spurious +1
-    assert buffer_size(mu, 2.5, 1.04) == 26                            # 1.04·25 = 26 exactly
-    assert buffer_size(mu, 2.5, 1.05) == 27                            # 26.25 → 27
-    assert buffer_size(mu, 2.5, 0.9) == 23                             # f < 1 is admissible: 22.5 → 23
+    assert buffer_size(mu, 3, 1.0) == 30                               # exactly 30: no spurious +1
+    assert buffer_size(mu, 3, 1.1) == 33                               # 1.1·30 = 33 (float 33.000…04)
+    assert buffer_size(mu, 3, 1.05) == 32                              # 31.5 → 32
+    assert buffer_size(mu, 3, 0.9) == 27                               # f < 1 is admissible
+    with pytest.raises(ValueError):
+        d_max(mu, 2.5)                                                 # T_rep must be whole days
 
 
 # 3 ------------------------------------------------------------------------------------------
@@ -78,7 +80,7 @@ def test_order_quantity_rule():
     assert policy.order_qty(node, 0) == 0                              # IP > B: never negative
     cw = _node(policy, None)
     cw.on_hand, cw.in_transit = 10_000, 90_000                         # IP = 100 000 (4.13)
-    assert policy.order_qty(cw, 0) == 139128 - 100_000
+    assert policy.order_qty(cw, 0) == 139801 - 100_000
 
 
 # 4 ------------------------------------------------------------------------------------------
