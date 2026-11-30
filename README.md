@@ -37,14 +37,13 @@ Two replenishment policies share one model and differ only in the control subsys
 **Criteria** (over days T_w+1 … T): fill rate **β** (4.30) and mean on-hand inventory **Ī** of the
 network (4.31); in-transit inventory Ī_tr (4.32) is reported separately. The policies are compared
 at **equal service level**: k and f are calibrated by bisection so that β = β\* = 0.95 (4.33), then
-Ī is the response of a 2³ factorial experiment (X1 policy, X2 sea-transit variability, X3 seasonality amplitude):
+Ī is the response of a 2³ factorial experiment:
 
 | Factor | Meaning |
 |---|---|
 | X1 | policy (push / pull) |
 | X2 | sea lead-time variability (high level: route around Africa, +10–14 days) |
 | X3 | seasonality amplitude κ (4.3) |
-| X4 | number of regions N or mean CW lead time |
 
 The model is formalized as a stochastic timed Petri net with priorities, inhibitor arcs and
 marking-dependent arc multiplicities (4.1)–(4.16); the balance invariants (4.15)–(4.16) are checked
