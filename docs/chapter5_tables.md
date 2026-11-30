@@ -37,7 +37,7 @@ ORDER 0,3; ALLOCATE 0,4; RECORD 0,9 (`src/model/phases.py`).
 | T_пер,ЦС | R_c = 7 | 2 | ORDER | Процес `order`, гілка `d % R_c == 0`: `q = policy.order_qty(cw, d)` | `model/processes.py` |
 | T_пост | L_c за (4.6) | 2 | ORDER (початок), ARRIVAL (завершення) | `CentralWarehouse.order(q)` та процес `deliver(net, cw, q, d + paths.Lc[d // R_c])` → `CentralWarehouse.receive`. Початкові партії конвеєра запускає `build_network` | `model/processes.py`, `model/nodes.py`, `model/network.py` |
 | T_прог,i (лише push) | 7 діб | 3 | CONTROL | `Push.control_update`: раз на 7 діб оновлює `HoltWinters.update(y)` і рівні s, S | `policies/push.py`, `forecast/holt_winters.py` |
-| T_DBM,i (лише pull) | 1 доба | 3 | CONTROL | `Pull.control_update` → `BufferManager.update(on_hand)`: зона (4.29), лічильники, правило (4.30) | `policies/pull.py`, `policies/dbm.py` |
+| T_DBM,i (лише pull) | 1 доба | 3 | CONTROL | `Pull.control_update` → `BufferManager.update(on_hand, allowance)`: зона (4.29), для ЦС — за буфером у наявності B − A_ЦС(k), лічильники, правило (4.30) | `policies/pull.py`, `policies/dbm.py` |
 
 Примітки. (1) Спрацювання із затримкою моделюються процесом `deliver`: партія з'являється на складі у фазі ARRIVAL
 доби `d + ⌈L⌉`, тобто раніше за всі інші події цієї доби. (2) Замовлення, розміщене в добу d, не може надійти

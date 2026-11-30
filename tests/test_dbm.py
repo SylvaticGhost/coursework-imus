@@ -45,6 +45,27 @@ def test_zone_edges_exact_for_awkward_buffer():
 
 
 # 2 ------------------------------------------------------------------------------------------
+def test_zone_against_the_buffer_in_hand():
+    """CW variant of (4.29): penetration relative to B − A (allowance = expected pipeline)."""
+    bm = _bm()                                             # B = 300, allowance 150 → buffer in hand 150
+    for on_hand, zone in [(150, Zone.GREEN), (101, Zone.GREEN), (100, Zone.YELLOW),
+                          (51, Zone.YELLOW), (50, Zone.RED), (0, Zone.RED)]:
+        assert bm.zone(on_hand, allowance=150) is zone
+    assert bm.zone(150) is bm.zone(150, allowance=0) is Zone.YELLOW
+    with pytest.raises(ValueError):
+        bm.zone(10, allowance=300)                         # nothing left in hand
+
+
+def test_allowance_stops_the_red_ratchet():
+    """Stock 60 of B = 300 is red against the whole buffer but yellow against 150 in hand."""
+    whole, in_hand = _bm(), _bm()
+    for _ in range(2 * W):
+        whole.update(60)
+        in_hand.update(60, allowance=150)
+    assert whole.B > B0
+    assert in_hand.B == B0 and in_hand.n_R == 0
+
+
 def test_too_much_red_needs_four_red_days_of_seven():
     bm = _bm()
     _feed(bm, [RED] * 3 + [YELLOW] * 3)

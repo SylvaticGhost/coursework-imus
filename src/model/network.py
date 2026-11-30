@@ -1,4 +1,4 @@
-"""Network assembly: nodes, provisional initial state, processes (sections 4.3, 3.7)."""
+"""Network assembly: nodes, initial state, processes (sections 4.3, 5.6)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ class Network:
 
 
 def initial_state(cfg: Config, paths: InputPaths) -> tuple[list[int], int, list[tuple[int, int]]]:
-    """Provisional initial state (ASSUMPTION, see `InitialStateParams`).
+    """Initial state of report section 5.6 (see `InitialStateParams`).
 
     Returns (I_0,i for each region, I_0,CW, pipeline batches as (arrival day, quantity)).
     Pipeline residual times ≤ 0 mean the batch has already arrived and is part of I_0,CW.

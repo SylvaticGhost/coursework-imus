@@ -13,8 +13,8 @@ After a change both counters are cleared and B is frozen for W days (cool-down).
 All comparisons are exact: edges, step and θ_R are converted to `Fraction`, so ⌈4/3·B⌉ and the zone
 edges carry no floating-point error.
 
-ASSUMPTION (the report is silent): the counters keep counting during the cool-down; only the change
-itself is suppressed (days c+1 … c+W after a change on day c).
+The counters keep counting during the cool-down; only the change itself is suppressed (days
+c+1 … c+W after a change on day c), as stated in report section 4.5 after (4.30).
 """
 
 from __future__ import annotations
@@ -63,18 +63,25 @@ class BufferManager:
         """Red days among the last W days."""
         return sum(self._red_days)
 
-    def zone(self, on_hand: int) -> Zone:
-        """Zone of the stock `on_hand` against the current buffer (4.29)."""
-        rho = Fraction(self.B - on_hand, self.B)
+    def zone(self, on_hand: int, allowance: int = 0) -> Zone:
+        """Zone of the stock `on_hand` against the on-hand part of the buffer, B − `allowance` (4.29).
+
+        `allowance` is the part of the buffer expected to be in transit; it is 0 for the regions and
+        A_CW(k) for the CW (section 4.5, text after (4.29)), so the CW zone compares on-hand stock with the buffer in hand.
+        """
+        B_on = self.B - allowance
+        if B_on < 1:
+            raise ValueError(f"buffer in hand B − allowance = {B_on} < 1")
+        rho = Fraction(B_on - on_hand, B_on)
         if rho >= self._red:
             return Zone.RED
         if rho < self._yellow:
             return Zone.GREEN
         return Zone.YELLOW
 
-    def update(self, on_hand: int) -> Zone:
+    def update(self, on_hand: int, allowance: int = 0) -> Zone:
         """One day of T_DBM: classify the zone, update the counters, apply (4.30) if allowed."""
-        zone = self.zone(on_hand)
+        zone = self.zone(on_hand, allowance)
         self._red_days.append(zone is Zone.RED)
         self.n_G = self.n_G + 1 if zone is Zone.GREEN else 0
         if self._cooldown > 0:

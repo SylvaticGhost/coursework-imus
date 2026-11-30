@@ -11,8 +11,8 @@ are kept in a ring: slot w mod m holds c_(w−m) until week w is observed, then 
 forecast ŷ_t of (4.21) is the forecast made before y_t is seen, i.e. `forecast(1)` just before
 `update`, which is what `update` returns.
 
-ASSUMPTIONS (the report is silent; see README, open questions):
-  * the initial MAD is `mad` (default 0) — the report gives ℓ_0, u_0, c but no MAD_0;
+Start and timing rules (report section 4.4, after (4.20) and (4.21)):
+  * the initial MAD is `mad` (default MAD_0 = 0);
   * a week belongs to the month of its middle day, 7w+4 (the majority of its 7 days);
   * the initial seasonal coefficients are the κ-scaled indices s_m(κ) of (4.3), not the raw s_m
     of Table 1.1; they coincide at κ = 1 and keep the forecast unbiased at other κ.

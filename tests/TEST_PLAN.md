@@ -5,7 +5,7 @@ verified, the expected result, the test that implements it and its status. Keep 
 with `tests/`: when a test is added, renamed or its tolerance changes, update the row in the same
 change. Formula numbers refer to the planning document (see `README.md`).
 
-Status: ✅ implemented and passing · 🟡 implemented, depends on a provisional assumption · ⬜ planned
+Status: ✅ implemented and passing · 🟡 implemented, depends on an assumption not yet in the report · ⬜ planned
 
 Run all tests with `make test` (`python -m pytest`). The same input checks, as a table for the
 report, are produced by `python -m src check-inputs`.
@@ -42,19 +42,17 @@ D ≈ 2.03, max ≤ 18 d, inspection share ≈ 0.03; NB demand CV ≈ 0.3.
 | 10 | Reproducibility | the same (seed, rep) gives identical `InputPaths`; another rep differs; shapes, integer dtypes and L_c bounds as specified | `test_reproducibility` | ✅ |
 | 11 | Stream independence | changing `p_insp` or `sea_shift` leaves demand, L_r and the production stage unchanged; `sea_shift` shifts the sea stage by exactly that amount | `test_stream_independence` | ✅ |
 | 12 | Independence of regions | pairwise demand correlation ≈ 0 (each \|ρ\| < z/√T) | `test_regions_independent` | ✅ |
-| 13 | CW initial residual pipeline (not in the original list) | length ⌈max L_c / R_c⌉, values bounded by max L_c − R_c | `test_init_residual` | 🟡 |
+| 13 | CW initial residual pipeline (not in the original list) | length ⌈max L_c / R_c⌉, values bounded by max L_c − R_c | `test_init_residual` | ✅ |
 | 14 | Common random numbers at the input level (not in the original list) | `InputPaths` do not change when push (k, a, b, g) or pull (f) parameters change; arrays are read-only; `N`, `T`, `n_reviews` consistent with ⌈T / R_c⌉; mismatched shapes rejected (`ValueError`) | `test_crn_shared_across_policies` | ✅ |
 
 Notes:
 
-* **Row 7, annual mean.** The planned wording was "the annual mean does not depend on κ". The
-  month-indexed mean is exactly 1 for every κ, but with unequal month lengths the *day-weighted*
-  annual mean is 1 + κ·δ with δ ≈ 0.0014 (a short, low February). The test pins this down instead
-  of asserting exact independence. The document states exact independence below (4.3); decide
-  whether to correct the document or normalise the indices by day weights.
-* **Row 13** encodes the provisional assumption about the CW pipeline at t = 0 (open question,
-  see README). Revisit when that assumption is settled. The report only says the initial state is
-  "conditional" and defers the values to chapter 5.
+* **Row 7, annual mean.** The month-indexed mean is exactly 1 for every κ, but with unequal month
+  lengths the *day-weighted* annual mean is 1 + κ·δ with δ ≈ 0.0014 (a short, low February). The test
+  pins this down. Resolved in the report: the text below (4.3) now states the 1 + 0.0014·κ factor
+  (≤ 0.3 % for κ ∈ [0; 2]) and that it is neglected; the indices are not renormalised.
+* **Row 13** encodes the CW pipeline at t = 0 as fixed in report section 5.6 (batches ordered on days
+  −7, −14, …, each arriving ⌈L_c⌉ days after its order, lead times from the `init` stream).
 * **Row 14.** Covers the inputs only; the model-level check (both policies in one replication
   consume identical paths during a run) stays in `test_limits.py` row 4.
 * **Factor X4, number of regions N.** Not supported by the inputs yet: `REGIONS` and
@@ -98,8 +96,8 @@ The model checks the invariants every day (`check=True`); the test recomputes th
 | 5 | A scenario with frequent CW shortage and one with none | invariants hold in both; the shortage scenarios have ≥ 1 allocation with Σq > stock, the ample one none | `test_balances_on_random_runs` | ✅ |
 | 6 | The checker itself (not in the original list) | tampering with a stock, a lost counter, Q_CW or making a stock negative raises `InvariantError`; over-allocation and negative orders raise | `test_checker_detects_violations`, `test_bad_policy_is_rejected` | ✅ |
 
-Note: initial state (stocks and CW pipeline) is the provisional assumption of `InitialStateParams`;
-the hand table depends on it only through the values set explicitly in the test.
+Note: the default initial state (stocks and CW pipeline) is that of report section 5.6 (`InitialStateParams`);
+the hand table does not depend on it: it sets its own initial values explicitly.
 
 ## `tests/test_forecast.py` — Holt–Winters and MAD (step 3)
 
@@ -114,12 +112,12 @@ tuned yet, so tests set them explicitly (`tune-hw` is step 4).
 | 3 | h-step forecast (4.20) | (ℓ + h·u)·c_(t+h−m), h = m uses the freshly updated c_t; h ∉ [1; m] rejected | `test_multi_step_forecast` | ✅ |
 | 4 | MAD / σ_w (4.21) | σ_w = 1.25·MAD; MAD_0 is smoothed, not replaced | `test_mad_and_sigma` | ✅ |
 | 5 | D̂(H) of (4.22) | whole weeks summed, last week proportional; H outside [0; 7m] rejected | `test_cumulative_demand` | ✅ |
-| 6 | Start from config | ℓ_0 = 7μ, u_0 = 0, MAD_0 = 0; week → month of its middle day; κ-scaled indices | `test_initial_state_from_config` | 🟡 |
+| 6 | Start from config | ℓ_0 = 7μ, u_0 = 0, MAD_0 = 0; week → month of its middle day; κ-scaled indices | `test_initial_state_from_config` | ✅ |
 | 7 | Invalid input | a, b, g unset or outside (0; 1), bad season, ℓ ≤ 0, y < 0 → `ValueError`; level driven ≤ 0 → `ForecastError` | `test_invalid_input` | ✅ |
 | 8 | Input season array is copied, not mutated | unchanged after updates | `test_does_not_mutate_input_season` | ✅ |
 | 9 | Tracking the model's own demand (6 years, region 0, a = 0.2, b = 0.05, g = 0.1) | mean error within 4 SE of 0; mean \|e\|/ŷ < 0.15; mean σ_w / sd(e) ∈ (0.7; 1.4) | `test_tracks_simulated_weekly_demand` | ✅ |
 
-Notes: row 6 depends on the assumptions listed in the README (week→month rule, scaled indices, MAD_0 = 0).
+Notes: row 6 checks the start rules stated in report section 4.4 (week → month of its middle day, scaled indices, MAD_0 = 0).
 Row 9 bounds are loose by design (seed fixed): they catch a broken recursion, not a mistuned a, b, g.
 Observed: bias ≈ 0.08 SE, mean |e|/ŷ ≈ 0.10, σ_w / sd(e) ≈ 0.95.
 
@@ -131,16 +129,17 @@ a = 0.2, b = 0.05, g = 0.1 (not tuned yet). Region 1 = Atlanta (L̄ = 1, σ_L = 
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | s, S at start, MAD_0 = 0 (4.22)–(4.23) | Atlanta (2098; 3934), South Florida (2508; 4356), CW (106817; 112318) | `test_initial_levels` | 🟡 |
+| 1 | s, S at start, MAD_0 = 0 (4.22)–(4.23) | Atlanta (2098; 3934), South Florida (2508; 4356), CW (106817; 112318) | `test_initial_levels` | ✅ |
 | 2 | s, S with forecast error (MAD = 100 → σ_w = 125) and with k = 0 | Atlanta (2365; 4201), SF (2626; 4474), CW (106862; 112362); k = 0 gives s = D̂(L̄ + R), S − s = D̂(R) ± 1 | `test_reorder_levels_with_forecast_error` | ✅ |
 | 3 | Order quantity (4.24) | IP < s → S − IP; IP = s and IP > s → 0; IP includes goods in transit (4.12)–(4.13) | `test_order_quantity_rule` | ✅ |
-| 4 | Weekly update (event 7) | day 0 sets the baseline only; no update on days 1–6; day 7, 14: y = increment of sales; s, S recomputed | `test_weekly_update_timing_and_observation` | 🟡 |
-| 5 | CW input | the CW observes the sum of the regional q_i placed in the week, not its own orders; the accumulator is reset | `test_cw_forecasts_regional_orders` | 🟡 |
+| 4 | Weekly update (event 7) | day 0 sets the baseline only; no update on days 1–6; day 7, 14: y = increment of sales; s, S recomputed | `test_weekly_update_timing_and_observation` | ✅ |
+| 5 | CW input | the CW observes the sum of the regional q_i placed in the week, not its own orders; the accumulator is reset | `test_cw_forecasts_regional_orders` | ✅ |
 | 6 | Parameters, review periods | a, b, g, k = `None` → `ValueError`; R_r = R_c = 7 | `test_parameters_and_review_periods` | ✅ |
 | 7 | β grows with k on common random numbers (k = 0; 1; 2; 3, one seed) | non-decreasing and β(3) > β(0) + 0.02 | `test_fill_rate_grows_with_safety_factor` | ✅ |
 
-Notes: 🟡 rows depend on the push assumptions in the README (forecast week = days d−6 … d; regional
-orders q_i as the CW's input; s and S rounded separately; L̄ = E[L_c] unrounded).
+Notes: rows 1, 4, 5 check the push rules stated in report sections 4.4 and 5.3 (forecast week = the last seven
+days including the update day; regional orders q_i as the CW's input; s and S rounded separately; L̄ = E[L_c]
+unrounded, the half-day gap to ⌈L_c⌉ absorbed by k).
 
 ## `tests/test_dbm.py` — buffer zones and DBM rule (step 3)
 
@@ -151,7 +150,8 @@ orders q_i as the CW's input; s and S rounded separately; L̄ = E[L_c] unrounded
 | 1 | Zone edges (4.29), exact | ρ = 1/3 yellow, ρ = 2/3 red, just below green / yellow; stock above B green; B = 301 edges | `test_zone_edges`, `test_zone_edges_exact_for_awkward_buffer` | ✅ |
 | 2 | "Too much red" (4.30) | fires on the 4th red day of 7 (3 → nothing), not earlier; the window slides; ⌈4/3·B⌉ for B = 300, 301, 302, 5, 1000 | `test_too_much_red_needs_four_red_days_of_seven`, `test_red_window_slides`, `test_increase_rounds_up` | ✅ |
 | 3 | "Too much green" | fires after exactly 2W consecutive green days; a yellow day resets the streak; ⌊2/3·B⌋ and B_min floor | `test_too_much_green_after_exactly_two_windows`, `test_non_green_day_resets_the_green_streak`, `test_decrease_rounds_down_and_respects_B_min` | ✅ |
-| 4 | Cool-down | after a change counters are cleared and B is frozen for W days; the counters keep counting meanwhile (🟡 assumption) | `test_cooldown_blocks_changes_for_W_days_and_resets_counters`, `test_cooldown_applies_after_decrease_too` | 🟡 |
+| 4 | Cool-down | after a change counters are cleared and B is frozen for W days; the counters keep counting meanwhile (section 4.5) | `test_cooldown_blocks_changes_for_W_days_and_resets_counters`, `test_cooldown_applies_after_decrease_too` | ✅ |
+| 4a | Buffer in hand (CW variant of (4.29), section 4.5) | B = 300, allowance 150: edges at stock 100 (yellow) and 50 (red); allowance 0 = plain rule; allowance ≥ B → `ValueError`; stock 60 for 2W days ratchets the whole-buffer rule but not the in-hand rule | `test_zone_against_the_buffer_in_hand`, `test_allowance_stops_the_red_ratchet` | ✅ |
 | 5 | Windows and invalid input | W_i = 7, W_CW = 118; B_0 < B_min, B_min < 1, W = 0, f < 1, bad zone edges → `ValueError` | `test_regional_and_cw_windows_from_config`, `test_invalid_arguments` | ✅ |
 
 ## `tests/test_pull.py` — pull policy (step 3)
@@ -160,17 +160,18 @@ Expected d_max, B_0, B_min are literals from an independent script (own calendar
 
 | # | Checked | Expected | Test | Status |
 |---|---|---|---|---|
-| 1 | Initial buffers (2.3), (4.26)–(4.27) | Atlanta d_max 378.46, (B_0; B_min) = (909; 757); South Florida (T_rep 2.5) 381.0, (1143; 953); CW 987.756, (139128; 115940); W from config | `test_initial_buffers` | 🟡 |
-| 2 | d_max window | flat demand; whole days plus a fractional last day; wrap over the year end; window longer than a year | `test_d_max_window`, `test_buffer_sizes_round_up` | 🟡 |
+| 1 | Initial buffers (2.3), (4.26)–(4.27) | Atlanta d_max 378.46, (B_0; B_min) = (909; 757); South Florida (T_rep 2.5) 381.0, (1143; 953); CW 987.756, (139128; 115940); W from config | `test_initial_buffers` | ✅ |
+| 2 | d_max window | flat demand; whole days plus a fractional last day; wrap over the year end; window longer than a year | `test_d_max_window`, `test_buffer_sizes_round_up` | ✅ |
 | 3 | Order quantity (4.28) | max(0, B − IP); IP includes goods in transit; never negative | `test_order_quantity_rule` | ✅ |
 | 4 | Parameters, review periods | f = `None` → `ValueError`; regions every day, CW every R_c = 7 | `test_parameters_and_review_periods` | ✅ |
 | 5 | T_DBM every day, also for the CW | red every day: the buffer changes on day 4 (region, θ_R·W = 3.5) and on day 59 (CW, W = 118) | `test_dbm_runs_every_day_on_every_node` | ✅ |
-| 6 | Full run with check | no `InvariantError`; B ≥ B_min; consecutive changes of one buffer > W days apart | `test_buffers_on_a_full_run` | ✅ |
+| 6 | Full run with check | no `InvariantError`; B ≥ B_min; consecutive changes of one buffer > W days apart; B_CW never exceeds B_0 (no ratchet) | `test_buffers_on_a_full_run` | ✅ |
+| 7 | CW pipeline allowance A_CW(k) (section 4.5) | flat μ = 900, L̄ = 110 → 99 000 every day; step μ (1000 on days 0–99, else 500), L̄ = 10: day 0 → 5 500, day 9 → 10 000, day 100 → 9 500; from config: mean = mean μ · L̄ (±1), below B_min,CW; only the CW gets it | `test_cw_allowance_by_hand`, `test_cw_allowance_from_config_and_only_for_the_cw` | ✅ |
 
-Notes: 🟡 rows depend on the pull assumptions in the README (d_max window and rounding, cool-down).
-**Open issue** (README, Pull assumptions): with zones by stock on hand the CW buffer ratchets to ≈ 275 000
-within a year and β ≈ 0.9998 for every f ≥ 1; the calibration (4.35) has no root. No test asserts β
-monotone in f for pull until this is settled with the report author (`test_limits` row 3).
+Notes: rows 1–2 check the d_max window and rounding stated in report section 4.5 after (4.27).
+**CW zone** (resolved 30.11, README, Pull rules): zones of the CW use the buffer in hand B_CW − A_CW(k); the
+ratchet to ≈ 275 000 is gone (row 6). β ≈ 0.99 already at f = 1, so the calibration (4.35) for pull still ends at
+`LOWER_BOUND`; no test asserts β monotone in f for pull (`test_limits` row 3).
 
 ## `tests/test_allocation.py` — allocation under CW shortage
 
@@ -210,7 +211,7 @@ push root is interior (tuned a, b, g from the defaults). tol = 1e-3.
 | 8 | Push at the default β\* = 0.95 | status `ROOT` with k\* in (−1.5; 0): the target needs a negative safety factor (tuned a, b, g; T = 1095, 3 replications); β(k\*) ≥ β\*, one tol below < β\* | `test_push_reaches_the_target_at_a_negative_safety_factor` | ✅ |
 | 9 | Saved calibrations | JSON round trip (push root and pull boundary); `apply_calibrations` sets only k / f; a file with the wrong parameter name → `ValueError` | `test_saved_calibration_round_trip_and_apply` | ✅ |
 
-Note: pull ends at the boundary f = 1 with the default β\* (README, Pull assumptions); no test depends on it
+Note: pull ends at the boundary f = 1 with the default β\* (README, Pull rules); no test depends on it
 except row 5, which builds its own target.
 
 ## `tests/test_tune.py` — Holt–Winters constants (step 4)

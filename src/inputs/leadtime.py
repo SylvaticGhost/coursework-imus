@@ -100,7 +100,7 @@ def sample_Lr(streams: Streams, cfg: Config, T: int) -> np.ndarray:
 
 
 def sample_init_residual(streams: Streams, cfg: Config) -> np.ndarray:
-    """Residual lead times of the initial CW pipeline (ASSUMPTION, see note).
+    """Residual lead times of the initial CW pipeline (report section 5.6).
 
     Batch j = 1..n was ordered at the weekly review on day −j·R_c with an independent L_c drawn
     from the `init` stream; its residual time is ⌈L_c⌉ − j·R_c days. n = ⌈max L_c / R_c⌉ covers

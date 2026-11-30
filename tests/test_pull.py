@@ -12,7 +12,7 @@ import pytest
 
 from src.config import DEFAULT
 from src.model.nodes import CentralWarehouse, Warehouse
-from src.policies.pull import Pull, buffer_sizes, d_max
+from src.policies.pull import Pull, buffer_sizes, cw_allowance, d_max
 from src.run import simulate
 
 F = 1.2
@@ -131,3 +131,32 @@ def test_buffers_on_a_full_run():
         gaps = np.diff(changes)
         assert (gaps > bm.W).all()                                     # cool-down: W quiet days after a change
     assert any(series[0] != series[-1] for series in policy.trace.values())
+    cw = policy.trace[None]
+    assert max(cw) <= cw[0]            # zones by the buffer in hand: the CW buffer no longer ratchets up
+
+
+# 7 ------------------------------------------------------------------------------------------
+def test_cw_allowance_by_hand():
+    """A_CW(k) = ⌈d̂(k)·L̄_c⌉, d̂(k) = mean μ over days k − n + 1 … k, n = round(L̄_c), periodic year."""
+    flat = np.full(365, 900.0)
+    assert (cw_allowance(flat, 110.0) == 99_000).all()
+    step = np.full(365, 500.0)
+    step[:100] = 1000.0
+    a = cw_allowance(step, 10.0)                       # n = 10
+    assert a[0] == 5_500                               # days 356 … 364 (500) and day 0 (1000): mean 550
+    assert a[9] == 10_000                              # days 0 … 9
+    assert a[100] == 9_500                             # days 91 … 99 (1000) and day 100 (500)
+
+
+def test_cw_allowance_from_config_and_only_for_the_cw():
+    policy = Pull(CFG)
+    mu = policy._mu.sum(axis=0)
+    L = CFG.leadtime.mean_L_c
+    a = policy._allowance_cw
+    assert a.shape == (365,) and abs(a.mean() - mu.mean() * L) <= 1   # mean of trailing means = mean μ
+    assert (a < _node(policy, None).state["dbm"].B_min).all()          # some buffer is always in hand
+    cw, region = _node(policy, None), _node(policy, ATLANTA)
+    for k in (0, 200, 400):
+        policy.control_update(cw, k)
+        policy.control_update(region, k)
+        assert cw.state["allowance"] == a[k % 365] and region.state["allowance"] == 0

@@ -190,13 +190,13 @@ class HorizonParams:
 
 @dataclass(frozen=True)
 class InitialStateParams:
-    """Initial state of the network at t = 0 (ASSUMPTION).
+    """Initial state of the network at t = 0 (report section 5.6).
 
-    The report only says the initial state is "conditional" (section 3.7) and defers the values
-    I_0,i, I_0,CW to chapter 5. Provisional policy-independent rule: a region starts with
-    `region_cover_days` of mean demand on hand, the CW with `cw_cover_days` of network demand,
-    nothing is in transit to the regions, and every batch of the initial CW pipeline holds one
-    review period of network demand (R_c · Σ μ_i). Revisit when chapter 5 fixes the initial state.
+    Policy-independent: a region starts with `region_cover_days` of the mean demand of the first
+    month on hand, I_0,i = 14·μ_i(1) = (3696, 3671, 1959, 1676); the CW with `cw_cover_days` of network
+    demand, I_0,CW = 11 002; nothing is in transit to the regions; the CW pipeline holds the batches
+    ordered at the reviews on days −R_c, −2R_c, …, each R_c·Σμ_i(1) = 5501 units, arriving ⌈L_c⌉ days
+    after its order (lead times from the separate `init` stream).
     """
 
     region_cover_days: float = 14.0
@@ -234,8 +234,8 @@ class CalibrationParams:
     """Calibration of the control parameter to β* by bisection (4.35), `experiment/calibrate.py`.
 
     n_rep is a placeholder until chapter 6 fixes the number of replications. The ranges bound the
-    bisection. f ≥ 1 as in (2.3). k may be negative (ASSUMPTION): with tuned a, b, g push already gives
-    β ≈ 0.99 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k ≈ −0.7). Below
+    bisection (report section 4.6). f ≥ 1 as in (2.3). k may be negative: with tuned a, b, g push already
+    gives β ≈ 0.98 at k = 0, and β* = 0.95 needs s below the expected demand over L + R (k* ≈ −0.4). Below
     k ≈ −2 the CW forecast of regional orders breaks down (`ForecastError`), hence the lower end −1.5.
     """
 
@@ -264,8 +264,10 @@ class WelchParams:
     replications, smoothed by a centred moving average of width 2·`half_window` + 1 (the default, 365 days,
     removes the annual season). The warm-up ends where the smoothed curve stays within `tol` (relative)
     of its long-run level, the mean of its second half. tol = 10 % is above the slow noise of the mean
-    of 10 replications (the smoothed push curve wanders by about ±7 % because of the 110-day sea lead time). The policies run at the middle values `k_mid`, `f_mid` of their ranges
-    (ASSUMPTION: the report does not say which θ to use before calibration).
+    of 10 replications (the smoothed push curve wanders by about ±7 % because of the 110-day sea lead time).
+    The policies run at `k_mid`, `f_mid` (report section 5.6: k = 0, f = 1.2). The first `half_window`
+    days use a symmetric window shortened to the available data; the last `half_window` days are not
+    smoothed (section 5.6, after (5.1)).
     """
 
     n_rep: int = 10

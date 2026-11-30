@@ -167,7 +167,7 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 
 | Formulas | Quantity | Module | Function / class | |
 |---|---|---|---|---|
-| Tables 4.1, 4.4 | input and policy parameters | `config.py` | `Config`, `DemandParams`, `LeadTimeParams`, `DeliveryParams`, `PushParams`, `PullParams`, `HorizonParams`, `InitialStateParams` (provisional) | ✅ |
+| Tables 4.1, 4.4 | input and policy parameters | `config.py` | `Config`, `DemandParams`, `LeadTimeParams`, `DeliveryParams`, `PushParams`, `PullParams`, `HorizonParams`, `InitialStateParams` | ✅ |
 | (4.10) | E[L_c] | `config.py` | `LeadTimeParams.mean_L_c` | ✅ |
 | (4.26) | T_rep,i, T_rep,CW | `config.py` | `Config.T_rep_region`, `Config.T_rep_cw` | ✅ |
 | (4.30) | window W_i, W_CW | `config.py` | `Config.W_region`, `Config.W_cw` | ✅ |
@@ -193,7 +193,7 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | — | weekly forecast update from sales / regional orders (event 7) | `policies/push.py` | `Push.control_update` | ✅ |
 | (4.26)–(4.27) | B₀ = ⌈f·d_max·T_rep⌉ (2.3), B_min, d_max over a T_rep window | `policies/pull.py` | `d_max`, `buffer_sizes`, `Pull.init_node` | ✅ |
 | (4.28) | order quantity q = max(0, B − IP) | `policies/pull.py` | `Pull.order_qty` | ✅ |
-| (4.29) | zones (green / yellow / red) | `policies/dbm.py` | `BufferManager.zone`, `Zone` | ✅ |
+| (4.29) | zones (green / yellow / red); CW: buffer in hand B − A_CW(k) | `policies/dbm.py`, `policies/pull.py` | `BufferManager.zone`, `Zone`, `cw_allowance` | ✅ |
 | (4.30) | "too much red / green" rule, cool-down | `policies/dbm.py` | `BufferManager.update` (called by `Pull.control_update`) | ✅ |
 | (4.31) | allocation by buffer penetration | `policies/pull.py` | `Pull.allocate` | ✅ |
 | (4.32)–(4.34) | β, β_i, Ī, Ī_tr | `stats/metrics.py` | `compute` → `Result` (counters in `stats/collector.py`) | ✅ |
@@ -234,41 +234,47 @@ CLI commands `tune-hw`, `welch`, `calibrate`, `run`, the figures in `plots.py`, 
 `test_replications.py`, `test_welch.py`, `test_cli.py`.
 
 Welch's procedure (`experiment/welch.py`, `WelchParams`): `n_rep = 10` pilot replications (streams 2000 …)
-of each policy at a middle parameter value (k = 0, f = 1.2; ASSUMPTION, the report does not say which θ to
-use before calibration); output series = daily on-hand stock of the whole network; centred moving average
+of each policy at k = 0, f = 1.2 (report section 5.6); output series = daily on-hand stock of the whole network; centred moving average
 of width 365 days; the warm-up ends where the smoothed curve stays within ±10 % of the mean of its second
 half (10 % is above the slow noise of the 10-replication mean, which is about ±7 % for push). The result is a
-suggestion: `HorizonParams.T_w` stays 365. The reported day is the *centre* of the averaging window.
+suggestion: `HorizonParams.T_w` stays 365. The reported day is the *centre* of the averaging window; the
+first 182 days use a shortened symmetric window and the last 182 days are not smoothed (section 5.6).
 
-Holt–Winters assumptions (the report is silent; `forecast/holt_winters.py` docstring): initial MAD_0 = 0;
+Holt–Winters start and timing (report section 4.4; `forecast/holt_winters.py` docstring): initial MAD_0 = 0;
 a week belongs to the month of its middle day (observed week w = days 7w+1 … 7w+7); the initial seasonal
 coefficients are the κ-scaled indices (4.3), not the raw s_m (identical at κ = 1). The recursion raises
 `ForecastError` if the level becomes non-positive ((4.19) divides by it). a, b, g come from the tuning
 below; `Push(cfg)` refuses to run while a, b, g or k is `None` (k is calibrated, `None` by default).
 
-Push assumptions (`policies/push.py` docstring): the weekly update runs on days d = 7, 14, … in the CONTROL
+Push rules (report sections 4.4 and 5.3; `policies/push.py` docstring): the weekly update runs on days d = 7, 14, … in the CONTROL
 phase, after that day's sales, so the observed week is days d−6 … d; the CW forecasts the *requested*
-regional orders q_i of the week (not the shipments); s and S are rounded separately; L̄ = E[L_c] ≈ 110.4 as
-in the report although orders arrive after ⌈L_c⌉ (≈ 110.9 days on average); no clamping at 0.
+regional orders q_i of the week (not the shipments); s and S are rounded separately; L̄ = E[L_c] ≈ 110.4
+although orders arrive after ⌈L_c⌉ (≈ 110.9 days on average; section 4.4 states the half-day gap is absorbed
+by the calibration of k); no clamping at 0.
 
-Pull assumptions (`policies/pull.py`, `policies/dbm.py` docstrings): the zone (4.29) uses the stock on hand,
-the allocation (4.31) ranks regions by (B − IP)/B (inventory position), as the two passages are written;
-d_max (4.27) for a fractional T_rep gives the last day of the window the weight T_rep − ⌊T_rep⌋ and treats
-the year as periodic; B_0 = ⌈f·d_max·T_rep⌉, B_min = ⌈d_max·T_rep⌉ (no f), f ≥ 1 is enforced; the DBM
-counters keep counting during the W-day cool-down (only the change is suppressed); allocation ties go to
-the lower region index; the CW zone is evaluated every day although the CW orders weekly.
-**Open issue (report vs. behaviour):** with zones by on-hand stock the CW buffer ratchets up. About 90 % of
-B_CW is in transit (T_rep,CW ≈ 117 d, mostly sea freight), so on-hand stock sits in the red zone and
-"too much red" fires every W_CW = 118 days until B_CW ≈ 275 000 (2.4× B_0) within the first year. Result at
-f = 1…1.6: β ≈ 0.9998 and Ī ≈ 150–170 k, almost independent of f, so β\* = 0.95 has no root for f ≥ 1 and
-(4.35) cannot be solved. With zones by inventory position the CW buffer stays at B_0, but β ≈ 0.985
-(25 000 lost units) and f has little effect either. To be decided with the report author.
+Pull rules (report section 4.5; `policies/pull.py`, `policies/dbm.py` docstrings): the zone (4.29) compares
+the stock on hand with the buffer; for the CW with the **buffer in hand** B_CW − A_CW(k), where
+A_CW(k) = ⌈d̂(k)·L̄_c⌉ is the expected pipeline and d̂(k) the mean network demand μ over the last
+n = round(L̄_c) = 110 days (`cw_allowance`, 88 880 … 110 018 units over the year). The allocation (4.31) ranks
+regions by (B − IP)/B (inventory position); d_max (4.27) for a fractional T_rep gives the last day of the window
+the weight T_rep − ⌊T_rep⌋ and treats the year as periodic; B_0 = ⌈f·d_max·T_rep⌉, B_min = ⌈d_max·T_rep⌉
+(no f), f ≥ 1 is enforced; the DBM counters keep counting during the W-day cool-down (only the change is
+suppressed); allocation ties go to the lower region index; the CW zone is evaluated every day although the CW
+orders weekly.
+**Resolved (30.11): CW zone.** With zones by the whole CW buffer, about 90 % of B_CW is in transit
+(T_rep,CW ≈ 117 d, mostly sea freight), so on-hand stock sat in the red zone and "too much red" fired every
+W_CW = 118 days until B_CW ≈ 275 000 (2.4× B_0): β ≈ 0.9998 and Ī ≈ 150–170 k for any f. With the buffer in
+hand (10 replications): f = 1.0 / 1.1 / 1.2 / 1.4 / 1.7 / 2.0 → β = 0.988 / 0.9985 / 0.992 / 0.990 / 0.993 /
+0.991, Ī ≈ 16.2 / 24.7 / 21.7 / 24.6 / 40.0 / 51.8 k. The CW buffer only shrinks now. **Still open:** β(f = 1)
+≈ 0.988 > β\* = 0.95, so (4.35) for pull ends at `LOWER_BOUND`, f\* = 1 (B_min = ⌈d_max·T_rep⌉ already
+covers peak demand); β(f) and Ī(f) are not monotone. Welch: pull at f = 1.2 settles only on day ≈ 1000
+(the CW buffer drops to B_min on day ≈ 605 after 2·W_CW green days), at f = 1 on day ≈ 200.
 
 Holt–Winters tuning (`forecast/tune.py`, command `tune-hw`):
 a, b, g minimise the mean squared one-step error of the weekly regional demand (same week alignment as push)
 over the whole horizon of `TuneParams.n_rep = 5` **pilot** replications (streams 1000 …, disjoint from the
-experiment replications); log grid then L-BFGS-B, deterministic. Deviation from the report ("over the
-transition year"): one year cannot identify g, because the seasonal coefficients of year 1 are first used in
+experiment replications); log grid then L-BFGS-B, deterministic. This is the procedure of report section 5.7 and Table 4.4 (the earlier wording "over the
+transition year" was corrected): one year cannot identify g, because the seasonal coefficients of year 1 are first used in
 year 2 (the error is exactly flat in g, `test_error_is_flat_in_g_within_the_first_year`). Demand paths are used
 instead of sales (policy-independent, no circularity); the CW uses the same constants. Result: a = b = 0.001
 (on the lower bound: the simulated demand is stationary around known indices, so a slow forecast wins) and
@@ -279,10 +285,10 @@ bisection on k ∈ [−1.5, 6] (push) or f ∈ [1, 4] (pull) for β\* = 0.95, sa
 both policies, β and Ī averaged over n replications (`CalibrationParams.n_rep = 10`, a placeholder until
 chapter 6). θ\* is the feasible end of the final bracket. If β\* is already reached at the lower end of the
 range the result has status `LOWER_BOUND` and is reported as such, never extrapolated. **Push:** with the
-tuned a, b, g, β ≈ 0.99 at k = 0, so the root of (4.35) is a *negative* safety factor, k\* ≈ −0.39 (10
-replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (ASSUMPTION,
+tuned a, b, g, β ≈ 0.98 at k = 0, so the root of (4.35) is a *negative* safety factor, k\* ≈ −0.39 (10
+replications: β = 0.9502, Ī ≈ 15 500); a negative k means s below the expected demand over L + R (report section 4.6,
 allowed down to −1.5; below ≈ −2 the CW forecast of regional orders breaks with `ForecastError`). **Pull:** at
-the boundary, β ≈ 0.9999 at f = 1 (zone issue above).
+the boundary: with the CW zone by the buffer in hand β ≈ 0.988 at f = 1 (see Pull rules).
 
 Model entry points: `run.simulate(cfg, policy, rep, paths, check)` returns the finished network,
 `run.run_replication(...)` the `Result` (β, β_i, Ī, Ī_tr, lost demand, order counts over days
@@ -290,17 +296,16 @@ T_w+1 … T). Pass the same `paths` (`build_inputs`) to both policies of a repli
 `build_network(env, cfg, policy, paths)` takes the prebuilt `InputPaths` instead of the streams.
 Balance invariants (4.14)–(4.16) are checked every day while the model runs (`check=True`).
 
-Initial state (**provisional assumption**, `InitialStateParams` in `config.py`): the report only calls
-it "conditional" and defers the values to chapter 5. Regions start with 14 days of mean demand, the CW
-with 14 days of network demand, nothing in transit to the regions, and every batch of the initial CW
-pipeline (`init_residual`) is R_c·Σμ_i(0) units. Revisit when chapter 5 fixes the initial state.
+Initial state (report section 5.6, `InitialStateParams` in `config.py`): regions start with 14 days of the
+first month's mean demand, I_0,i = (3696, 3671, 1959, 1676); the CW with 14 days of network demand,
+I_0,CW = 11 002; nothing in transit to the regions; the initial CW pipeline (`init_residual`) holds the batches
+ordered on days −7, −14, …, each R_c·Σμ_i(1) = 5501 units, arriving ⌈L_c⌉ days after the order.
 
 Input design: demand and lead times are generated for the whole horizon before the SimPy run
 (`InputPaths`); the model reads L_c by the CW review number and D, L_r by the day, so push and
 pull get identical inputs even though they order at different times. The indexing contract (0-based
 days, `Lc[j]` for the CW review on day `j·R_c`, `R_c` from `Config.R_c`) is fixed in the docstring of
-`inputs/paths.py` for step 2. The initial CW pipeline
-(`init_residual`) is a provisional assumption until section 5 fixes the initial state.
+`inputs/paths.py` for step 2.
 
 ## Language
 
