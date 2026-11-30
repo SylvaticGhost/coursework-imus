@@ -37,7 +37,7 @@ Two replenishment policies share one model and differ only in the control subsys
 **Criteria** (over days T_w+1 … T): fill rate **β** (4.30) and mean on-hand inventory **Ī** of the
 network (4.31); in-transit inventory Ī_tr (4.32) is reported separately. The policies are compared
 at **equal service level**: k and f are calibrated by bisection so that β = β\* = 0.95 (4.33), then
-Ī is the response of a 2⁴ factorial experiment:
+Ī is the response of a 2³ factorial experiment (X1 policy, X2 sea-transit variability, X3 seasonality amplitude):
 
 | Factor | Meaning |
 |---|---|
@@ -71,7 +71,7 @@ CLI `python -m src ...`). Re-run `pip install -e .` if you add a new sub-package
 | `python -m src check-inputs` | input generators vs theory → `outputs/inputs_check.csv`, histograms in `figures/inputs_*.png` |
 | `make tune-hw` | Holt–Winters a, b, g on pilot replications → `outputs/tune_hw.json` |
 | `make welch` | pilot runs, annual moving average, suggested warm-up → `outputs/welch.csv`, `welch.json` |
-| `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`); the 2⁴ design (`doe`) is chapter 7 and not written |
+| `make experiment` | `calibrate` (k, f for β\* = 0.95 → `outputs/calibration.json`, `calibration_trace.csv`, `calibration_table.csv`); the 2³ design (`doe`) is chapter 7 and not written |
 | `make run` | `python -m src run`: both policies on common random numbers, n replications, 95 % confidence intervals → `outputs/run_summary.csv`; θ comes from `calibration.json`, or `--k` / `--f` |
 | `make figures` | `python -m src.plots`: Welch, calibration and trajectory figures (Ukrainian) from the data files into `figures/` |
 | `python -m src verify` | chapter 6: hand cases, mutations, invariant counts, limit cases, Little's law, monotonicity, number of replications, intervals → `outputs/verify_*.csv`, `verify.json`, `figures/fig6_2_monotonicity.png` (needs `calibration.json`; `--workers`, `--reps` = n₀, `--n`) |
@@ -126,7 +126,7 @@ override the interpreter: `make PY=.venv/python.exe test`.
 │   │   ├── policies.py          # registry push / pull, θ = k / f, `with_theta`, `make_policy`
 │   │   ├── replications.py      # n replications, multiprocessing, confidence intervals
 │   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (4.33), saved calibrations
-│   │   ├── doe.py               # 2⁴ matrix, ANOVA, regression (chapter 7, not written)
+│   │   ├── doe.py               # 2³ matrix, ANOVA, regression (chapter 7, not written)
 │   │   └── welch.py             # pilot runs, moving average, warm-up length (section 5.6)
 │   ├── plots.py                 # figures for chapters 5–7 as PNG (Ukrainian), `python -m src.plots`
 │   └── cli.py                   # python -m src check-inputs|tune-hw|welch|calibrate|run (doe: chapter 7)

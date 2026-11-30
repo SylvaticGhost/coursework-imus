@@ -19,7 +19,7 @@ welch:        ## pilot runs + Welch moving average -> warm-up length (report sec
 tune-hw:      ## Holt-Winters smoothing parameters a, b, g on pilot replications
 	$(PY) -m src tune-hw
 
-experiment:   ## calibrate k and f to beta* = 0.95 (the 2^4 factorial design `doe` comes with chapter 7)
+experiment:   ## calibrate k and f to beta* = 0.95 (the 2^3 factorial design `doe` comes with chapter 7)
 	$(PY) -m src calibrate
 
 figures:      ## PNG/SVG figures for the report -> figures/
