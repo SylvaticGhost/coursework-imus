@@ -18,8 +18,8 @@ The planning/report document (Google Docs, written in Ukrainian):
 
 * Formulas (4.1)–(4.33), Tables 4.1 and 4.4, and the event order in section 3.4 / 4.1 define the model.
   If code and document disagree, do not silently pick one: tell the user.
-* Chapters 5–8 (implementation, verification, experiments, interpretation) are not written yet;
-  they will be derived from this repository.
+* Chapters 5–8 (implementation, verification, experiments, interpretation) are derived from this
+  repository: chapter 6 from `python -m src verify`, chapter 7 from `python -m src doe`.
 * Cite the formula number in a docstring or comment wherever a formula is implemented, and update the
   "Formula → function map" table in `README.md` in the same change.
 

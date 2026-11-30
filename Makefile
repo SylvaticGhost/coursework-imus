@@ -2,7 +2,7 @@
 #   make PY=.venv/python.exe test
 PY ?= python
 
-.PHONY: install run test welch tune-hw experiment figures clean
+.PHONY: install run test welch tune-hw experiment doe figures clean
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -19,8 +19,12 @@ welch:        ## pilot runs + Welch moving average -> warm-up length (report sec
 tune-hw:      ## Holt-Winters smoothing parameters a, b, g on pilot replications
 	$(PY) -m src tune-hw
 
-experiment:   ## calibrate k and f to beta* = 0.95 (the 2^4 factorial design `doe` comes with chapter 7)
+experiment:   ## calibrate k and f to beta* = 0.95, then the 2^3 factorial design of chapter 7
 	$(PY) -m src calibrate
+	$(PY) -m src doe
+
+doe:          ## 2^3 design with re-calibration in every point, regression and ANOVA (report chapter 7)
+	$(PY) -m src doe
 
 figures:      ## PNG/SVG figures for the report -> figures/
 	$(PY) -m src.plots
