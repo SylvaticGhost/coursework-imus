@@ -13,7 +13,7 @@ import pytest
 from src.cli import main
 from src.config import DEFAULT
 from src.experiment.calibrate import load_calibrations
-from src.plots import make_figures, plot_calibration, plot_dbm, plot_run, plot_welch, read_columns
+from src.plots import make_figures, plot_calibration, plot_run, plot_welch, read_columns
 
 SHORT = ["--T", "730", "--T-w", "100"]
 
@@ -99,7 +99,7 @@ def test_trace_files_and_figures(chain):
     assert "B_cw" in read_columns(out / "daily_state_pull.csv")
     files = make_figures(out, figures, 100, DEFAULT.welch.half_window, DEFAULT.horizon.beta_target)
     names = {f.name for f in files}
-    assert {"welch.png", "calibration_push.png", "run_trajectories.png", "dbm_buffers.png"} <= names
+    assert {"welch.png", "calibration_push.png", "run_trajectories.png"} <= names
     assert all(f.stat().st_size > 1000 for f in files)
 
 
@@ -128,6 +128,5 @@ def test_figures_from_synthetic_data(tmp_path):
     cols = {"on_hand_cw": day, "in_transit_cw": day, "on_hand_r0": day, "in_transit_r0": day,
             "B_cw": day + 5, "B_r0": day + 5}
     run_files = plot_run({"push": cols, "pull": cols}, 100, tmp_path)
-    dbm_files = plot_dbm(cols, tmp_path)
-    for f in (*welch_files, *cal_files, *run_files, *dbm_files):
+    for f in (*welch_files, *cal_files, *run_files):
         assert f.exists() and f.stat().st_size > 1000

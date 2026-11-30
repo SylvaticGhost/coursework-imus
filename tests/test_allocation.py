@@ -1,7 +1,7 @@
 """Allocation of CW stock under shortage (TEST_PLAN "test_allocation").
 
 Rows 1–2: proportional rule (4.25) (push and the temporary order-mean policy).
-Rows 3–5: allocation by buffer penetration (4.31) (pull) and the constraint (4.14) for both rules.
+Rows 3–5: allocation by buffer penetration (4.29) (pull) and the constraint (4.14) for both rules.
 """
 
 from dataclasses import replace
@@ -68,7 +68,7 @@ def test_no_shortage_fills_every_order(name):
 # 3 ------------------------------------------------------------------------------------------
 def test_pull_serves_regions_in_descending_penetration():
     policy, regions = _pull_with_regions([1000, 300, 100, 400])
-    B = [r.state["dbm"].B for r in regions]
+    B = [r.state["B"] for r in regions]
     pen = [Fraction(b - r.IP, b) for b, r in zip(B, regions)]
     assert sorted(range(4), key=lambda i: -pen[i]) == [2, 1, 0, 3]       # Tampa, Atlanta, S. Florida, Orlando
     orders = {i: B[i] - regions[i].IP for i in range(4)}                  # q = B − IP (4.28)
@@ -85,7 +85,7 @@ def test_pull_serves_regions_in_descending_penetration():
 # 4 ------------------------------------------------------------------------------------------
 def test_pull_ties_and_empty_cw():
     policy, regions = _pull_with_regions([0, 0, 0, 0])                    # penetration 1 everywhere
-    orders = {i: regions[i].state["dbm"].B for i in range(4)}
+    orders = {i: regions[i].state["B"] for i in range(4)}
     stock = orders[0] + orders[1] // 2
     x = policy.allocate(orders, stock, regions)
     assert x == {0: orders[0], 1: orders[1] // 2, 2: 0, 3: 0}             # ties: lower region index first
@@ -112,4 +112,4 @@ def test_allocation_satisfies_the_cw_constraint(name):
         if sum(q.values()) <= stock:
             assert x == q
         elif name == "pull":
-            assert sum(x.values()) == stock                                          # (4.31) ships everything
+            assert sum(x.values()) == stock                                          # (4.29) ships everything

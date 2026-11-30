@@ -4,7 +4,7 @@ flowchart TD
     A0{"0,0 Надійшла партія?"}
     A1["Прийом партії x<br/>(відправлена в t′, t′ + ⌈L_r,i⌉ = t):<br/>в дорозі −= x; на складі += x"]
     B["0,1 Попит D_i(t): продано s = min(D_i, на складі);<br/>втрачено D_i − s; на складі −= s"]
-    C["0,2 Керування: policy.control_update<br/>(прогноз, s, S — push; зона, B — pull)"]
+    C["0,2 Керування: policy.control_update<br/>(прогноз, s, S — push; pull — без дій)"]
     D{"0,3 Перегляд?"}
     D1["push: (t − 1) mod R_r = 0, R_r = 7<br/>pull: щодня"]
     E["q = policy.order_qty(IP_i),<br/>IP_i = на складі + в дорозі;<br/>якщо q > 0, замовлення q_i подається в ЦС"]

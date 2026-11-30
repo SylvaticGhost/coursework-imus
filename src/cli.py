@@ -3,7 +3,7 @@
 check-inputs   sample check of the input generators
 tune-hw        Holt–Winters constants a, b, g (forecast/tune.py)
 welch          warm-up length by Welch's procedure (experiment/welch.py)
-calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (4.35))
+calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (4.33))
 run            both policies on common random numbers, criteria with confidence intervals
 verify         chapter 6: hand cases, invariants, limit cases, Little's law, monotonicity, n
 

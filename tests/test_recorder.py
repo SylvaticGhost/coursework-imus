@@ -1,7 +1,7 @@
 """Opt-in daily trace (`stats/recorder.py`, TEST_PLAN "test_recorder").
 
 The recorder must not change a run, and its series must agree with the criteria of the collector
-((4.32)–(4.34)) and with the input demand, recomputed independently.
+((4.30)–(4.32)) and with the input demand, recomputed independently.
 """
 
 from dataclasses import replace
@@ -48,11 +48,11 @@ def test_series_agree_with_the_criteria(policy):
     T_w = cfg.horizon.T_w
     k = slice(T_w, None)
     assert res.days == cfg.horizon.T - T_w
-    assert rec.on_hand_network[k].mean() == pytest.approx(res.I_mean, abs=1e-9)    # (4.33)
-    assert rec.in_transit_network[k].mean() == pytest.approx(res.I_tr, abs=1e-9)   # (4.34)
+    assert rec.on_hand_network[k].mean() == pytest.approx(res.I_mean, abs=1e-9)    # (4.31)
+    assert rec.in_transit_network[k].mean() == pytest.approx(res.I_tr, abs=1e-9)   # (4.32)
     assert rec.lost[:, k].sum() == res.lost
     assert (rec.sales[:, k].sum() + rec.lost[:, k].sum()) == res.demand
-    assert rec.sales[:, k].sum() / res.demand == pytest.approx(res.beta, abs=1e-12)   # (4.32)
+    assert rec.sales[:, k].sum() / res.demand == pytest.approx(res.beta, abs=1e-12)   # (4.30)
     assert rec.cw_orders[k].sum() == res.n_orders_cw
     assert rec.cw_orders.sum() == net.cw.n_orders
 
@@ -71,10 +71,8 @@ def test_daily_sales_and_losses_split_the_input_demand():
 def test_pull_snapshot_traces_the_buffers():
     cfg, _, rec, _ = _run("pull")
     assert rec.extra["B_cw"][0] == 139128 and rec.extra["B_r0"][0] == 1143    # initial buffers, f = 1.2
-    for key in ("B_cw", "zone_cw", *(f"B_r{i}" for i in range(cfg.N)), *(f"zone_r{i}" for i in range(cfg.N))):
-        assert not np.isnan(rec.extra[key]).any()
-    assert set(np.unique(rec.extra["zone_cw"])) <= {0.0, 1.0, 2.0}
-    assert (rec.extra["B_r0"] >= 953).all()                                  # B_min of region 0 (South Florida)
+    for key in ("B_cw", *(f"B_r{i}" for i in range(cfg.N))):
+        assert (rec.extra[key] == rec.extra[key][0]).all()                   # static buffers
     _, _, push_rec, _ = _run("push")
     assert push_rec.extra == {}                                              # push has nothing to trace
 

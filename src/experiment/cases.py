@@ -89,8 +89,8 @@ def det_trace() -> tuple[Network, list[tuple[int, ...]]]:
     return net, rows
 
 
-# -- control rules on hand-made inputs (TEST_PLAN test_forecast, test_push, test_pull, test_allocation,
-#    test_dbm) ------------------------------------------------------------------------------------
+# -- control rules on hand-made inputs (TEST_PLAN test_forecast, test_push, test_pull, test_allocation)
+#    ) ------------------------------------------------------------------------------------------
 # Holt–Winters (4.17)–(4.21): m = 2, a = b = g = ω = 1/2, ℓ_0 = 100, c = (1.2; 0.8), y = (132; 72; 126).
 HW_TOY = dict(level=100.0, season=[1.2, 0.8], a=0.5, b=0.5, g=0.5, omega=0.5)
 HW_Y = (132, 72, 126)
@@ -107,9 +107,9 @@ PUSH_HAND_K = 2.0
 PUSH_HAND_ABG = dict(a=0.2, b=0.05, g=0.1)
 PUSH_HAND_LEVELS = {1: (2098, 3934), 0: (2508, 4356), None: (106817, 112318)}
 
-# pull B_0, B_min (2.3), (4.26)–(4.27) at f = 1.2; node None = CW
+# pull buffer B (2.3), (4.26)–(4.27) at f = 1.2; node None = CW
 PULL_HAND_F = 1.2
-PULL_HAND_BUFFERS = {1: (909, 757), 0: (1143, 953), None: (139128, 115940)}
+PULL_HAND_BUFFERS = {1: 909, 0: 1143, None: 139128}
 
 # allocation under CW shortage
 ALLOC_PUSH_ORDERS = {0: 12, 1: 20, 2: 30, 3: 40}
@@ -118,19 +118,11 @@ ALLOC_PUSH_EXPECTED = {0: 6, 1: 10, 2: 15, 3: 20}           # ⌊q_i·51/102⌋ 
 ALLOC_PULL_B = (100, 100, 100, 100)
 ALLOC_PULL_IP = (50, 60, 70, 80)                              # penetration 0.5, 0.4, 0.3, 0.2
 ALLOC_PULL_STOCK = 100
-ALLOC_PULL_EXPECTED = {0: 50, 1: 40, 2: 10, 3: 0}             # q = B − IP = (50, 40, 30, 20), (4.31)
+ALLOC_PULL_EXPECTED = {0: 50, 1: 40, 2: 10, 3: 0}             # q = B − IP = (50, 40, 30, 20), (4.29)
 ALLOC_PULL_TIE_IP = (60, 60, 80, 80)                          # regions 0 and 1 tie at 0.4
 ALLOC_PULL_TIE_STOCK = 50
 ALLOC_PULL_TIE_EXPECTED = {0: 40, 1: 10, 2: 0, 3: 0}          # the lower index first
 
-# DBM (4.29)–(4.30): B = 300, B_min = 150, W = 7, θ_R = 0.5, k_G = 2, step 1/3
-DBM_B, DBM_B_MIN, DBM_W = 300, 150, 7
-DBM_RED, DBM_GREEN = 50, 250                                  # stock clearly in the red / green zone
-DBM_RED_DAY, DBM_RED_B = 4, 400                               # 4th red day of 7: ⌈4/3·300⌉
-DBM_GREEN_DAY, DBM_GREEN_B = 14, 200                          # 14 green days in a row: ⌊2/3·300⌋
-DBM_ALLOWANCE, DBM_ALLOWANCE_STOCK = 150, 60                  # CW variant: 60 of 150 in hand is yellow
-
-
 def pull_region_stubs(B, IP):
     """Minimal region objects for `Pull.allocate`: a buffer B and an inventory position IP."""
-    return [SimpleNamespace(state={"dbm": SimpleNamespace(B=b)}, IP=ip) for b, ip in zip(B, IP)]
+    return [SimpleNamespace(state={"B": b}, IP=ip) for b, ip in zip(B, IP)]

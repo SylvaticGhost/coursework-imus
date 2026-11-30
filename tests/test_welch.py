@@ -69,6 +69,6 @@ def test_welch_uses_its_own_pilot_streams():
 
 # 5 ------------------------------------------------------------------------------------------
 def test_parameter_validation():
-    for bad in (dict(n_rep=0), dict(rep_offset=-1), dict(half_window=0), dict(tol=0.0), dict(f_mid=0.9)):
+    for bad in (dict(n_rep=0), dict(rep_offset=-1), dict(half_window=0), dict(tol=0.0), dict(f_mid=0.0)):
         with pytest.raises(ValueError):
             WelchParams(**bad)

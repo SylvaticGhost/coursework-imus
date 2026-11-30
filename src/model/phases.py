@@ -12,7 +12,7 @@ import simpy
 
 ARRIVAL = 0.0    # shipments reach the CW and the regions
 DEMAND = 0.1     # daily demand, sales, lost sales
-CONTROL = 0.2    # forecast / s,S update (push) or DBM buffer review (pull)
+CONTROL = 0.2    # forecast / s,S update (push); nothing for pull (static buffer)
 ORDER = 0.3      # inventory review, order quantity q
 ALLOCATE = 0.4   # CW allocation x_i and dispatch to regions
 RECORD = 0.9     # end-of-day snapshot for the statistics

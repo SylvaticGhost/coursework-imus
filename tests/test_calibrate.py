@@ -1,4 +1,4 @@
-"""Calibration to the target fill rate (report (4.35), TEST_PLAN "test_calibrate").
+"""Calibration to the target fill rate (report (4.33), TEST_PLAN "test_calibrate").
 
 The bisection is tested on stub responses with known roots, then on the real model with a short
 horizon. Push uses the tuned a, b, g of the default configuration (`forecast/tune.py`).
@@ -98,7 +98,7 @@ def test_pull_boundary_is_reported():
     cfg = replace(cfg, horizon=replace(cfg.horizon, beta_target=beta_lo - 0.01))
     cal = calibrate(cfg, "pull", paths=paths)
     assert cal.parameter == "f" and cal.status is Status.LOWER_BOUND
-    assert cal.theta == cfg.calibration.f_range[0] == 1.0 and len(cal.trace) == 1
+    assert cal.theta == cfg.calibration.f_range[0] == 0.5 and len(cal.trace) == 1
 
 
 # 6 ------------------------------------------------------------------------------------------
