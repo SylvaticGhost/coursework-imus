@@ -1,9 +1,9 @@
-"""Factor levels of the 2³ design (chapter 7) → modified copies of the configuration.
+"""Factor levels of the 2³ design (chapter 6) → modified copies of the configuration.
 
 X1 is the policy and needs no change of the configuration. X2 scales the spread of the sea transit
 around its mean, L' = μ + c·(L − μ): for the triangular law this is again triangular with the
 end points and the mode moved towards (c < 1) or away from (c > 1) the mean, so E[L_sea] and E[L_c]
-are unchanged and σ[L_sea] is multiplied by c. X3 sets the seasonality amplitude κ (4.3).
+are unchanged and σ[L_sea] is multiplied by c. X3 sets the seasonality amplitude κ (3.2).
 Levels are coded −1 / +1 and read from `DoeParams`.
 """
 
@@ -38,7 +38,7 @@ def factor_values(cfg: Config, x2: int, x3: int) -> tuple[float, float]:
 def scenario(cfg: Config, x2: int, x3: int) -> Config:
     """Copy of `cfg` with X2 (sea transit spread) and X3 (κ) at the coded levels x2, x3.
 
-    The spread is applied to the transit of `cfg` itself, so the base `sea_tri` of Table 4.1 is the
+    The spread is applied to the transit of `cfg` itself, so the base `sea_tri` of Table 3.1 is the
     centre (c = 1) of the design.
     """
     c, kappa = factor_values(cfg, x2, x3)

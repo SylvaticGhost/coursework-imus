@@ -1,4 +1,4 @@
-"""Calibration of the control parameter to the target fill rate, report (4.30).
+"""Calibration of the control parameter to the target fill rate, report (3.16).
 
     θ* = arg min Ī(θ)   subject to   β(θ) ≥ β*,   θ = k (push) or f (pull).
 
@@ -103,7 +103,7 @@ def bisect_smallest(response: Callable[[float], Evaluation], target: float, lo: 
 
 def calibrate(cfg: Config, policy: str, paths: list[InputPaths] | None = None, n_rep: int | None = None,
               lo: float | None = None, hi: float | None = None, tol: float | None = None) -> Calibration:
-    """θ* of (4.30) for `policy` ("push" or "pull") at β* = `cfg.horizon.beta_target`.
+    """θ* of (3.16) for `policy` ("push" or "pull") at β* = `cfg.horizon.beta_target`.
 
     Defaults come from `cfg.calibration`; `paths` (inputs of the replications) are built once when
     omitted. Push needs a, b, g to be set in `cfg`.

@@ -1,4 +1,4 @@
-"""Statistics accumulators (section 4.6): end-of-day snapshots over the observation interval.
+"""Statistics accumulators (section 3.6): end-of-day snapshots over the observation interval.
 
 K = {T_w + 1, …, T} in the report's 1-based days is d = T_w … T−1 here. "Reset at T_w" is done
 by storing a baseline of the lifetime counters at the end of day T_w − 1 and summing the stocks

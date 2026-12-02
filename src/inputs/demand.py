@@ -1,4 +1,4 @@
-"""Daily regional demand: negative binomial via Gamma–Poisson mixture (4.4)–(4.5)."""
+"""Daily regional demand: negative binomial via Gamma–Poisson mixture (3.3)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from ..rng import Streams, demand_stream
 
 
 def nb_params(mu, c: float) -> tuple[np.ndarray, np.ndarray]:
-    """r = 1/(c² − 1/μ), p = r/(r + μ) (4.4), vectorized over μ.
+    """r = 1/(c² − 1/μ), p = r/(r + μ) (3.3), vectorized over μ.
 
     E[D] = μ, σ[D] = c·μ. Requires c² > 1/μ (otherwise the variance would be below Poisson).
     """
@@ -21,7 +21,7 @@ def nb_params(mu, c: float) -> tuple[np.ndarray, np.ndarray]:
 
 
 def sample_demand(rng: np.random.Generator, mu_row, c: float) -> np.ndarray:
-    """D(k) for each mean μ(k) in mu_row: Λ ~ Gamma(r, μ/r), D ~ Poisson(Λ) (4.5)."""
+    """D(k) for each mean μ(k) in mu_row: Λ ~ Gamma(r, μ/r), D ~ Poisson(Λ) (3.3)."""
     mu_row = np.asarray(mu_row, dtype=float)
     r, _ = nb_params(mu_row, c)
     lam = rng.gamma(r, mu_row / r)

@@ -1,19 +1,19 @@
-"""Verification of the model (report chapter 6), command `python -m src verify`.
+"""Verification of the model (report chapter 5), command `python -m src verify`.
 
 Each function returns one report table as (header, rows); headers and labels are Ukrainian because
 the tables go into the report. Every table states the values of the variables used and compares the
 expected with the obtained result, as the course guidelines require for this chapter.
 
-  deterministic_table     hand-computed trajectory of the model core (table 6.2)
-  criteria_table          criteria of the same scenario over K (part of table 6.2)
-  rules_table             control rules on hand-made inputs (table 6.3)
-  mutation_table          the run-time checker catches deliberate bookkeeping errors (text of section 6.5)
-  invariants_table        all balance checks performed by the verification runs (text of section 6.5)
-  limits_table            limit cases, one input or parameter changed at a time (table 6.4)
-  little_table            Little's law for the in-transit stock (6.1), text of section 6.6
-  monotonicity            β(θ), Ī(θ) on a grid, common random numbers (figure 6.1)
-  replications_table      number of replications (6.2) and the effect of common random numbers (table 6.5)
-  intervals_table         criteria with confidence intervals at the chosen n (table 6.6)
+  deterministic_table     hand-computed trajectory of the model core (table 5.1)
+  criteria_table          criteria of the same scenario over K (part of table 5.1)
+  rules_table             control rules on hand-made inputs (table 5.2)
+  mutation_table          the run-time checker catches deliberate bookkeeping errors (text of section 5.4)
+  invariants_table        all balance checks performed by the verification runs (text of section 5.4)
+  limits_table            limit cases, one input or parameter changed at a time (table 5.3)
+  little_table            Little's law for the in-transit stock, text of section 5.4
+  monotonicity            β(θ), Ī(θ) on a grid, common random numbers (figure 5.1)
+  replications_table      number of replications (5.1) and the effect of common random numbers (table Д4.2)
+  intervals_table         criteria with confidence intervals at the chosen n (text of section 5.5)
 
 All runs use the stream numbers `VerifyParams.rep_offset …` (disjoint from calibration, tuning, Welch)
 and the same replication numbers for both policies (common random numbers).
@@ -101,7 +101,7 @@ class Verifier:
             self._cache[key] = out
         return self._cache[key]
 
-    # -- table 6.2 -------------------------------------------------------------------------------
+    # -- table 5.1 -------------------------------------------------------------------------------
     @staticmethod
     def deterministic_table():
         _, got = cases.det_trace()
@@ -120,13 +120,13 @@ class Verifier:
         exp = cases.DET_CRITERIA
         got = {"days": res.days, "I_mean": res.I_mean, "I_tr": res.I_tr, "beta": res.beta,
                "lost": res.lost, "n_orders_cw": res.n_orders_cw}
-        labels = {"days": "|K|, діб", "I_mean": "Ī (4.28), од.", "I_tr": "Ī_tr (4.29), од.",
-                  "beta": "β (4.27)", "lost": "втрачений попит за K, од.", "n_orders_cw": "замовлень ЦС за K"}
+        labels = {"days": "|K|, діб", "I_mean": "Ī (3.15), од.", "I_tr": "Ī_tr (section 3.6), од.",
+                  "beta": "β (3.14)", "lost": "втрачений попит за K, од.", "n_orders_cw": "замовлень ЦС за K"}
         header = ("Показник", "Очікуване", "Отримане", "Збіг")
         return header, [(labels[k], _fmt(exp[k]), _fmt(got[k]), MATCH if exp[k] == got[k] else MISMATCH)
                         for k in exp]
 
-    # -- table 6.3 -------------------------------------------------------------------------------
+    # -- table 5.2 -------------------------------------------------------------------------------
     def rules_table(self):
         rows = []
 
@@ -139,7 +139,7 @@ class Verifier:
             y_hat = hw.update(y)
             got = (y_hat, hw.level, hw.trend, *hw._season, hw.mad)
             ok = all(math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12) for a, b in zip(hand, got))
-            add("Холт–Вінтерс, тиждень " + str(t), "(4.15)–(4.19)",
+            add("Холт–Вінтерс, тиждень " + str(t), "(Д2.1)–(Д2.5)",
                 f"m = 2, a = b = g = ω = 0,5, ℓ₀ = 100, c = (1,2; 0,8), y = {y}",
                 _round(hand[:3] + hand[5:]), _round(got[:3] + got[5:]), ok)
 
@@ -148,14 +148,14 @@ class Verifier:
         for idx, exp in cases.PUSH_HAND_LEVELS.items():
             node = CentralWarehouse(0) if idx is None else Warehouse(idx, 0)
             push.init_node(node, push_cfg)
-            add("push: s, S на старті", "(4.20)–(4.21)", f"{_node_ua(idx)}, k = 2, MAD₀ = 0",
+            add("push: s, S на старті", "(3.7)–(3.8)", f"{_node_ua(idx)}, k = 2, MAD₀ = 0",
                 exp, (node.state["s"], node.state["S"]))
         node = Warehouse(1, 0)
         push.init_node(node, push_cfg)
         s, S = node.state["s"], node.state["S"]
         for ip, exp in ((s - 1, S - (s - 1)), (s, 0)):
             node.on_hand = ip
-            add("push: обсяг замовлення", "(4.22)", f"Атланта, s = {s}, S = {S}, IP = {ip}",
+            add("push: обсяг замовлення", "(3.9)", f"Атланта, s = {s}, S = {S}, IP = {ip}",
                 exp, push.order_qty(node, 0))
 
         pull_cfg = replace(self.cfg, pull=replace(self.cfg.pull, f=cases.PULL_HAND_F))
@@ -163,9 +163,9 @@ class Verifier:
         for idx, exp in cases.PULL_HAND_BUFFERS.items():
             node = CentralWarehouse(0) if idx is None else Warehouse(idx, 0)
             pull.init_node(node, pull_cfg)
-            add("pull: буфер B", "(2.2), (4.24)", f"{_node_ua(idx)}, f = 1,2", exp, node.state["B"])
+            add("pull: буфер B", "(section 3.5), (3.11)", f"{_node_ua(idx)}, f = 1,2", exp, node.state["B"])
 
-        add("push: розподіл при дефіциті", "(4.23)",
+        add("push: розподіл при дефіциті", "(3.10)",
             f"q = (12; 20; 30; 40), запас ЦС {cases.ALLOC_PUSH_STOCK}",
             _vec(cases.ALLOC_PUSH_EXPECTED), _vec(push.allocate(dict(cases.ALLOC_PUSH_ORDERS),
                                                                 cases.ALLOC_PUSH_STOCK, None)))
@@ -174,13 +174,13 @@ class Verifier:
                                       cases.ALLOC_PULL_TIE_EXPECTED, ", рівне проникнення рег. 1 і 2")):
             regions = cases.pull_region_stubs(cases.ALLOC_PULL_B, ip)
             orders = {i: b - p for i, (b, p) in enumerate(zip(cases.ALLOC_PULL_B, ip))}
-            add("pull: розподіл при дефіциті", "(4.26)",
+            add("pull: розподіл при дефіциті", "(3.13)",
                 f"B = 100, IP = ({'; '.join(map(str, ip))}), запас ЦС {stock}{note}",
                 _vec(exp), _vec(pull.allocate(orders, stock, regions)))
 
         return ("Правило", "Формула", "Значення змінних", "Очікуване", "Отримане", "Збіг"), rows
 
-    # -- table 6.4 -------------------------------------------------------------------------------
+    # -- table 5.3 -------------------------------------------------------------------------------
     def limits_table(self):
         v, cfg = self.cfg.verify, self.cfg
         n = v.n0
@@ -226,7 +226,7 @@ class Verifier:
                          MATCH if ok else MISMATCH))
         return header, rows
 
-    # -- Little's law (6.1) ----------------------------------------------------------------------
+    # -- Little's law (section 5.4) ----------------------------------------------------------------------
     def little_table(self):
         v, cfg = self.cfg.verify, self.cfg
         Lc = sample_Lc(Streams(cfg.random.base_seed, v.rep_offset + 10 ** 6), cfg.leadtime, v.n_Lc_samples)
@@ -246,7 +246,7 @@ class Verifier:
                          _ci(s, 0), _pct((s.mean - estimate) / estimate)))
         return header, rows, E_ceil
 
-    # -- figure 6.1 ------------------------------------------------------------------------------
+    # -- figure 5.1 ------------------------------------------------------------------------------
     def monotonicity(self):
         v, cfg = self.cfg.verify, self.cfg
         data = {}
@@ -263,11 +263,11 @@ class Verifier:
             data[p] = pts
         return header, rows, data
 
-    # -- table 6.5 -------------------------------------------------------------------------------
+    # -- table Д4.2 -------------------------------------------------------------------------------
     def replications_table(self):
         v, cfg = self.cfg.verify, self.cfg
         t = stats.t.ppf(0.5 + CONFIDENCE / 2, v.n0 - 1)
-        header = ("Політика", "Критерій", "x̄ (n₀ = " + str(v.n0) + ")", "s", "ε", "n за (6.2)")
+        header = ("Політика", "Критерій", "x̄ (n₀ = " + str(v.n0) + ")", "s", "ε", "n за (5.1)")
         rows, n_max, pilot = [], 1, {}
         for p in POLICIES:
             runs = self.replicate(cfg, p, v.n0, f"пілот n ({p})")
@@ -288,7 +288,7 @@ class Verifier:
                "var_independent": float(np.var(a, ddof=1) + np.var(b, ddof=1))}
         return header, rows, n_max, crn
 
-    # -- table 6.6 -------------------------------------------------------------------------------
+    # -- confidence intervals (section 5.5) -------------------------------------------------------------------------------
     def intervals_table(self, n: int):
         header = ("Критерій", "push", "pull")
         res = {p: self.replicate(self.cfg, p, n, f"інтервали ({p})") for p in POLICIES}
@@ -303,10 +303,10 @@ class Verifier:
     # -- mutation tests --------------------------------------------------------------------------
     def mutation_table(self):
         cfg, day = self.cfg, self.cfg.verify.mutation_day
-        cases_ = [("1 од. запасу регіону 1 без надходження", "(4.13), баланс регіону", _phantom_unit),
-                  ("неврахований попит регіону 1", "(4.13), попит = продано + втрачено", _hide_demand),
-                  ("неврахована 1 од. замовлення ЦС", "(4.14), баланс мережі", _hide_order),
-                  ("відвантаження понад замовлення", "(4.12), обмеження розподілу", None)]
+        cases_ = [("1 од. запасу регіону 1 без надходження", "(Д2.6), баланс регіону", _phantom_unit),
+                  ("неврахований попит регіону 1", "(Д2.6), попит = продано + втрачено", _hide_demand),
+                  ("неврахована 1 од. замовлення ЦС", "(Д2.7), баланс мережі", _hide_order),
+                  ("відвантаження понад замовлення", "(3.6), обмеження розподілу", None)]
         header = ("Внесена помилка (доба " + str(day + 1) + ")", "Перевірка", "Виявлено на добі", "Збіг")
         rows = []
         for label, check, tamper in cases_:
@@ -315,9 +315,9 @@ class Verifier:
                          MATCH if detected == day else MISMATCH))
         return header, rows
 
-    # -- section 6.5, invariant counts -------------------------------------------------------------
+    # -- section 5.4, invariant counts -------------------------------------------------------------
     def invariants_table(self):
-        header = ("Прогони", "Прогонів", "Перевірок (4.13)–(4.14)", "Перевірок (4.12)", "Діб із дефіцитом ЦС",
+        header = ("Прогони", "Прогонів", "Перевірок (Д2.6)–(Д2.7)", "Перевірок (3.6)", "Діб із дефіцитом ЦС",
                   "Порушень")
         by_kind: dict[str, list[Run]] = {}
         for _, r in self.runs:

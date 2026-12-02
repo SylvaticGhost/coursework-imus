@@ -3,7 +3,7 @@
 Demand and lead times are drawn before the SimPy run and stored in InputPaths. The model only
 reads them by index: L_c by the number j of the weekly CW review, L_r and D by the day k. So each
 review and each day has its own value regardless of how often a policy actually orders, and push
-and pull see identical inputs in a replication (section 4.2, common random numbers).
+and pull see identical inputs in a replication (section 3.2, common random numbers).
 
 Indexing contract for the model (all arrays are 0-based; the report's day k = 1..T is index d = k − 1):
 
@@ -13,7 +13,7 @@ Indexing contract for the model (all arrays are 0-based; the report's day k = 1.
 * ``Lc[j]``: ⌈L_c⌉ of the batch ordered at the j-th CW review, held on day d = j·R_c,
   j = 0..⌈T/R_c⌉−1 (R_c = ``Config.R_c``, the same for both policies).
 * ``init_residual``: residual times of the initial CW pipeline, batches ordered on days −R_c,
-  −2R_c, … (initial state of report section 5.5).
+  −2R_c, … (initial state of report section 4.5).
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from ..rng import Streams
 
 @dataclass(frozen=True)
 class InputPaths:
-    mu: np.ndarray             # (N, T) float: μ_i(k) by (4.2)–(4.3)
+    mu: np.ndarray             # (N, T) float: μ_i(k) by (3.2)
     demand: np.ndarray         # (N, T) int:   D_i(k)
     Lc: np.ndarray             # (n_rev,) int: ⌈L_c⌉ for the j-th weekly CW review
     Lr: np.ndarray             # (N, T) int:   L_r,i for a shipment dispatched on day k

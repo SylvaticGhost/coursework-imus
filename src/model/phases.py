@@ -1,4 +1,4 @@
-"""Intra-day phase offsets (report Table 3.2, section 4.3 transition priorities).
+"""Intra-day phase offsets (report Table 2.2, section 3.3 transition priorities).
 
 SimPy time is `day + phase`. Within a day the order is fixed, so a run is fully determined by its
 seeds: arrivals, demand and sales, forecast / buffer update, inventory review and orders, CW

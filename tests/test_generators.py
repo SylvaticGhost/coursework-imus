@@ -1,4 +1,4 @@
-"""Input generator checks (report section 6: sample check of the distributions).
+"""Input generator checks (report section 5: sample check of the distributions).
 
 Means/variances: |x̄ − E| < z_tol·σ/√n. Goodness of fit: p > alpha at n = n_samples.
 Seeds are fixed, so the tests are deterministic.

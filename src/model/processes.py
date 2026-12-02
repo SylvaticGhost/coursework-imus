@@ -1,6 +1,6 @@
 """SimPy processes: one daily process per phase plus one arrival process per shipment.
 
-Mirrors the transition priorities of Table 4.3 (demand 6 → sale 5 → loss 4 → forecast/buffer 3 →
+Mirrors the transition priorities of Table 3.3 (demand 6 → sale 5 → loss 4 → forecast/buffer 3 →
 reviews 2 → CW dispatch 1) through the phase offsets of `phases.py`. Policy logic is reached only
 through the `Policy` interface.
 """

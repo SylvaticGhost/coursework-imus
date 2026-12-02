@@ -1,4 +1,4 @@
-"""Holt–Winters forecast and MAD (report (4.15)–(4.19); TEST_PLAN "test_forecast").
+"""Holt–Winters forecast and MAD (report (Д2.1)–(Д2.5); TEST_PLAN "test_forecast").
 
 The hand table uses a season of m = 2 weeks and all smoothing constants 1/2; the expected values were
 worked out by hand (and cross-checked with an exact-fraction loop that shares no code with the module).
@@ -107,7 +107,7 @@ def test_initial_state_from_config():
     # week w is assigned to the month of its middle day 7w + 4: week 0 → January, week 4 (days 29–35,
     # Feb 1 is day 31) → February, week 51 (days 358–364) → December
     assert (hw._season[0], hw._season[4], hw._season[51]) == (s[0], s[1], s[11])
-    # at κ ≠ 1 the coefficients are the scaled indices (4.3)
+    # at κ ≠ 1 the coefficients are the scaled indices (3.2)
     half = replace(CFG, demand=replace(CFG.demand, kappa=0.5))
     assert initial_season(half)[0] == pytest.approx(1 + 0.5 * (s[0] - 1))
     assert initial_season(CFG).shape == (52,)
@@ -158,4 +158,4 @@ def test_tracks_simulated_weekly_demand():
     se = err.std(ddof=1) / np.sqrt(len(err))
     assert abs(err.mean()) < 4 * se                                  # no systematic bias
     assert np.mean(np.abs(err) / y_hat) < 0.15                       # weekly CV ≈ 0.3/√7 ≈ 0.11
-    assert 0.7 < np.mean(sigma) / err.std(ddof=1) < 1.4              # (4.19): σ_w ≈ sd of the error
+    assert 0.7 < np.mean(sigma) / err.std(ddof=1) < 1.4              # (Д2.5): σ_w ≈ sd of the error

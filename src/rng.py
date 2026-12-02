@@ -1,4 +1,4 @@
-"""Independent random streams for the input processes (section 4.2, common random numbers).
+"""Independent random streams for the input processes (section 3.2, common random numbers).
 
 Every random component of the inputs has its own NumPy PCG64 stream. The stream of a component
 depends only on (base_seed, replication, component name), so changing a parameter of one stage

@@ -1,4 +1,4 @@
-"""Model calendar and seasonal mean demand μ_i(k) (4.2)–(4.3).
+"""Model calendar and seasonal mean demand μ_i(k) (3.2).
 
 Year of 365 days without leap years; day k = 0 is 1 January. Months are 0-based (0 = January).
 
@@ -25,7 +25,7 @@ def month_of_day(k) -> np.ndarray:
 
 
 def scaled_indices(s_m, kappa: float) -> np.ndarray:
-    """s_m(κ) = 1 + κ·(s_m − 1) (4.3). Raises ValueError if any index is not positive."""
+    """s_m(κ) = 1 + κ·(s_m − 1) (3.2). Raises ValueError if any index is not positive."""
     s = 1.0 + kappa * (np.asarray(s_m, dtype=float) - 1.0)
     if np.any(s <= 0):
         raise ValueError(f"kappa={kappa}: scaled seasonality indices must be positive")
@@ -33,6 +33,6 @@ def scaled_indices(s_m, kappa: float) -> np.ndarray:
 
 
 def mu_path(mu, s_m, kappa: float, T: int) -> np.ndarray:
-    """μ_i(k) = μ_i · s_m(k) (4.2) for days k = 0..T−1; shape (N, T)."""
+    """μ_i(k) = μ_i · s_m(k) (3.2) for days k = 0..T−1; shape (N, T)."""
     s = scaled_indices(s_m, kappa)[month_of_day(np.arange(T))]
     return np.asarray(mu, dtype=float)[:, None] * s[None, :]

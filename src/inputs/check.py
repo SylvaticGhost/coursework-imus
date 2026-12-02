@@ -1,4 +1,4 @@
-"""Sample check of the input generators against their theoretical laws (report chapter 6).
+"""Sample check of the input generators against their theoretical laws (report chapter 5).
 
 Shared by tests/test_generators.py and `python -m src check-inputs`. Labels in the returned
 table are Ukrainian because the table goes into the report.
@@ -111,11 +111,11 @@ def check_inputs(cfg: Config, rep: int = 0) -> list[CheckRow]:
     c_mean = lt.cust_base_tri.mean + lt.p_insp * lt.insp_tri.mean
     c_var = (lt.cust_base_tri.var + lt.p_insp * (lt.insp_tri.var + lt.insp_tri.mean ** 2)
              - lt.p_insp ** 2 * lt.insp_tri.mean ** 2)
-    rows.append(CheckRow("L_мит", "суміш (4.9)", c_mean, np.sqrt(c_var), comp["customs"],
+    rows.append(CheckRow("L_мит", "суміш (section 3.2)", c_mean, np.sqrt(c_var), comp["customs"],
                          "—", float("nan")))
     Lc = sum(comp.values())
     m, s = Lc_moments(lt)
-    rows.append(CheckRow("L_c", "сума (4.6)", m, s, Lc, "—", float("nan")))
+    rows.append(CheckRow("L_c", "сума (3.4)", m, s, Lc, "—", float("nan")))
 
     c = cfg.demand.c_cv
     for i, mu in enumerate(cfg.demand.mu):

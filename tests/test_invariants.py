@@ -1,7 +1,7 @@
-"""Balance invariants on random runs (report section 6, TEST_PLAN "test_invariants").
+"""Balance invariants on random runs (report section 5, TEST_PLAN "test_invariants").
 
-The model checks (4.12)–(4.14) itself while it runs (`check=True`); here the same balances are
-recomputed independently from the finished network, every allocation is re-checked against (4.12),
+The model checks (3.6), (Д2.6)–(Д2.7) itself while it runs (`check=True`); here the same balances are
+recomputed independently from the finished network, every allocation is re-checked against (3.6),
 and the run-time checker is shown to catch violations. Policies: the temporary "order the mean" and
 push (a, b, g fixed, k per scenario); pull is added with `policies/pull.py`.
 """
@@ -39,7 +39,7 @@ PUSH_K = {"cw_shortage": 1.0, "default": 1.65, "lost_sales": 0.0, "no_shortage":
 
 
 class _Recording:
-    """Mixin: keep every allocation call for an independent (4.12) check."""
+    """Mixin: keep every allocation call for an independent (3.6) check."""
 
     def allocate(self, orders, cs_on_hand, regions):
         x = super().allocate(orders, cs_on_hand, regions)
@@ -79,14 +79,14 @@ def _make(policy, cfg, scale, k, f=1.0):
 
 
 def _balances(net):
-    """Independent recomputation of (4.13), (4.14), integrality and sign from final counters."""
+    """Independent recomputation of (Д2.6), (Д2.7), integrality and sign from final counters."""
     cw, regions = net.cw, net.regions
     for r in regions:
-        assert r.initial + r.received == r.on_hand + r.sales                      # (4.13)
-        assert r.demand_total == r.sales + r.lost                                 # (4.13)
+        assert r.initial + r.received == r.on_hand + r.sales                      # (Д2.6)
+        assert r.demand_total == r.sales + r.lost                                 # (Д2.6)
         assert r.demand_total == int(net.paths.demand[r.index].sum())
     total = (cw.on_hand + cw.in_transit + sum(r.on_hand + r.in_transit + r.sales for r in regions))
-    assert total == net.W0 + cw.ordered                                           # (4.14)
+    assert total == net.W0 + cw.ordered                                           # (Д2.7)
     for node in (cw, *regions):
         for v in (node.on_hand, node.in_transit):
             assert isinstance(v, int) and v >= 0                                  # row 4
@@ -105,7 +105,7 @@ def test_balances_on_random_runs(policy_name, name, rep):
     if policy_name == "pull" and name in ("default", "no_shortage"):
         shortage = None          # pull orders up to its own buffer: CW shortage is neither forced nor excluded
     n_short = 0
-    for orders, stock, x in getattr(policy, "calls", []):                         # (4.12)
+    for orders, stock, x in getattr(policy, "calls", []):                         # (3.6)
         assert all(isinstance(v, int) and 0 <= v <= orders[i] for i, v in x.items())
         assert sum(x.values()) <= stock
         n_short += sum(orders.values()) > stock

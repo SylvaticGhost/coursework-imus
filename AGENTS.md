@@ -16,10 +16,10 @@ written formalization exactly.
 The planning/report document (Google Docs, written in Ukrainian):
 <https://docs.google.com/document/d/1xho8qVYtzPs6NPwA7X37RPWqFiuil61P6LwbMLWpEk4/edit>
 
-* Formulas (4.1)–(4.30), Table 4.1 and sections 4.4–4.5, and the event order in section 3.4 / 4.1 define the model.
+* Formulas (3.1)–(3.16), Table 3.1 and sections 3.4–3.5, and the event order in section 2.4 / 4.1 define the model.
   If code and document disagree, do not silently pick one: tell the user.
-* Chapters 5–8 (implementation, verification, experiments, interpretation) are derived from this
-  repository: chapter 6 from `python -m src verify`, chapter 7 from `python -m src doe`.
+* Chapters 4–7 (implementation, verification, experiments, interpretation) are derived from this
+  repository: chapter 5 from `python -m src verify`, chapter 6 from `python -m src doe`.
 * Cite the formula number in a docstring or comment wherever a formula is implemented, and update the
   "Formula → function map" table in `README.md` in the same change.
 
@@ -66,20 +66,20 @@ use forward-slash-safe paths.
   draw input variates independently of policy decisions (e.g. a lead time is drawn when the order
   is placed, not at a policy-dependent time).
 * **Units.** Inventory and demand are integers (units of product). Rounding rules follow the
-  document: s, S rounded to integer; push allocation uses floor (4.23).
+  document: s, S rounded to integer; push allocation uses floor (3.10).
 * **Lost sales, no backorders.** Unmet demand is lost; an unfilled part of a regional order is not
   carried over at the CW (it is re-ordered at the next review).
 * **Statistics** are reset at T_w = 365 days; β and Ī are computed over days T_w+1 … T from
   end-of-day (`RECORD`) snapshots. In-transit inventory is reported separately, never in Ī.
-* **Invariants** (4.13)–(4.14) are executable checks in `model/invariants.py` and must hold on
+* **Invariants** (Д2.6)–(Д2.7) are executable checks in `model/invariants.py` and must hold on
   every run in tests. No printing from model code; use `stats/recorder.py` (opt-in) for traces.
 * Mass runs must not write per-day files.
 
 ## Testing
 
-`tests/` mirrors chapter 6 of the report ("verification"): generators (mean, σ, K-S),
+`tests/` mirrors chapter 5 of the report ("verification"): generators (mean, σ, K-S),
 deterministic hand-computed trajectory, balance invariants on random runs, CW-shortage allocation
-for (4.23) and (4.26), and limit cases (huge buffer → β→1, zero buffer → β→0). Write the test with
+for (3.10) and (3.13), and limit cases (huge buffer → β→1, zero buffer → β→0). Write the test with
 the module it covers. Known anchors: E[L_c] ≈ 110.4 d, σ[L_c] ≈ 7.3 d, T_rep,CW ≈ 117.4 d,
 E[L_r] = 1 d (1.5 d South Florida), NB demand with E = μ_i(k), σ = 0.3·μ_i(k).
 
@@ -104,4 +104,4 @@ and update it when a step completes.
   items are explicitly out of scope).
 * The repository is not under git yet; do not `git init`, commit or push unless asked.
 * `outputs/` is git-ignored and regenerable; `figures/` holds finished report figures.
-* Ask before changing parameter values from Table 4.1 and sections 4.4–4.5 — they are tied to cited sources.
+* Ask before changing parameter values from Table 3.1 and sections 3.4–3.5 — they are tied to cited sources.

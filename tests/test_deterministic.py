@@ -1,4 +1,4 @@
-"""Hand-computed trajectory (report section 6, TEST_PLAN "test_deterministic").
+"""Hand-computed trajectory (report section 5, TEST_PLAN "test_deterministic").
 
 Constant demand D = (12, 20, 30, 40) per day, constant delivery times (L_r = 2 days to region 0,
 1 day to the others), constant L_c = 5, "order the mean" policy, T = 20, T_w = 8. The expected
@@ -51,7 +51,7 @@ def test_sales_lost_and_beta():
     res = compute(net.collector)
     assert res.lost == 0 and res.beta == 1.0 and res.beta_region == (1.0,) * 4
     assert res.demand == 12 * 102                      # |K| days of constant demand
-    assert all(r.demand_total == r.sales + r.lost for r in net.regions)   # (4.13)
+    assert all(r.demand_total == r.sales + r.lost for r in net.regions)   # (Д2.6)
 
 
 # 4 ------------------------------------------------------------------------------------------

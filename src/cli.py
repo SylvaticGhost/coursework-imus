@@ -3,10 +3,10 @@
 check-inputs   sample check of the input generators
 tune-hw        Holt–Winters constants a, b, g (forecast/tune.py)
 welch          warm-up length by Welch's procedure (experiment/welch.py)
-calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (4.30))
+calibrate      k (push) and f (pull) for β* by bisection (experiment/calibrate.py, (3.16))
 run            both policies on common random numbers, criteria with confidence intervals
-verify         chapter 6: hand cases, invariants, limit cases, Little's law, monotonicity, n
-doe            chapter 7: full factorial 2³ with re-calibration in every point, regression, ANOVA
+verify         chapter 5: hand cases, invariants, limit cases, Little's law, monotonicity, n
+doe            chapter 6: full factorial 2³ with re-calibration in every point, regression, ANOVA
 
 Machine-readable files in `outputs/` have English headers; the tables meant for the report
 (`run_summary.csv`, `calibration_table.csv`, `verify_*.csv`, `doe_7_*.csv`) have Ukrainian headers.
@@ -262,7 +262,7 @@ def verify_cmd(args: argparse.Namespace) -> int:
     h, rows, E_ceil = v.little_table()
     tables["verify_6_7_little.csv"] = (h, rows)
     h, rows, data = v.monotonicity()
-    tables["verify_fig6_1_monotonicity.csv"] = (h, rows)
+    tables["verify_fig5_1_monotonicity.csv"] = (h, rows)
     h, rows, n_req, crn = v.replications_table()
     tables["verify_6_8_replications.csv"] = (h, rows)
     n = max(n_req, cfg.verify.n0) if args.n is None else args.n
@@ -277,7 +277,7 @@ def verify_cmd(args: argparse.Namespace) -> int:
                               if any(row and row[-1] == "НІ" for row in rows)]}
     (out / "verify.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"{len(tables)} tables in {out}/verify_*.csv, figure {fig}")
-    print(f"replications: n = {n_req} required by (6.2), {n} used; CRN: rho = {crn['rho']:.3f}, "
+    print(f"replications: n = {n_req} required by (5.1), {n} used; CRN: rho = {crn['rho']:.3f}, "
           f"var(paired) / var(independent) = {crn['var_paired'] / crn['var_independent']:.3f}")
     if summary["mismatches"]:
         print("mismatches in: " + ", ".join(summary["mismatches"]), file=sys.stderr)
@@ -435,16 +435,16 @@ def _parser() -> argparse.ArgumentParser:
     p.set_defaults(func=run_cmd)
 
     p = sub.add_parser("verify", parents=[common, horizon],
-                       help="chapter 6 tables and figure 6.1 -> outputs/verify_*.csv, figures/fig6_1_monotonicity.png")
+                       help="chapter 5 tables and figure 5.1 -> outputs/verify_*.csv, figures/fig5_1_monotonicity.png")
     p.add_argument("--n", type=int, default=None,
-                   help="replications for the confidence intervals (default: n required by (6.2))")
+                   help="replications for the confidence intervals (default: n required by (5.1))")
     p.add_argument("--calibration", type=Path, default=None,
                    help=f"calibration file (default: <out>/{CALIBRATION_JSON})")
     p.set_defaults(func=verify_cmd)
 
     p = sub.add_parser("doe", parents=[common, horizon],
-                       help="chapter 7: 2^3 factorial design, regression, ANOVA -> outputs/doe_*.csv, "
-                            "figures/fig7_1_interactions.png (--reps = replications per point)")
+                       help="chapter 6: 2^3 factorial design, regression, ANOVA -> outputs/doe_*.csv, "
+                            "figures/fig6_1_interactions.png (--reps = replications per point)")
     p.set_defaults(func=doe_cmd)
     return parser
 

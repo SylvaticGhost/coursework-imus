@@ -1,4 +1,4 @@
-"""Choice of the Holt–Winters constants (report section 4.4, TEST_PLAN "test_tune").
+"""Choice of the Holt–Winters constants (report section 3.4, TEST_PLAN "test_tune").
 
 The weekly series and the error criterion are checked against hand values; the optimiser against the
 criterion itself (no worse than reference points) and against the defaults stored in `PushParams`.

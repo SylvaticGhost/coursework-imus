@@ -1,8 +1,8 @@
-"""Push policy (report (4.20)–(4.23), TEST_PLAN "test_push").
+"""Push policy (report (3.7)–(3.10), TEST_PLAN "test_push").
 
 a, b, g are not tuned yet (`tune-hw` is step 4), so the tests fix them explicitly. Expected s and S
 come from an independent script (own calendar, own D̂(H), no code shared with the module); the
-Lc_moments values are the analytic E[L_c] = 110.3767 and σ[L_c] = 7.3145 of (section 4.2).
+Lc_moments values are the analytic E[L_c] = 110.3767 and σ[L_c] = 7.3145 of (section 3.2).
 """
 
 from dataclasses import replace
@@ -44,7 +44,7 @@ def test_initial_levels(index, expected):
     (None, (106862, 112362)),
 ])
 def test_reorder_levels_with_forecast_error(index, expected):
-    """MAD = 100 (σ_w = 125) adds the safety stock k·σ_(L+R) of (4.21)."""
+    """MAD = 100 (σ_w = 125) adds the safety stock k·σ_(L+R) of (3.8)."""
     st = _node(Push(CFG), index).state
     st["hw"].mad = 100.0
     assert reorder_levels(st["hw"], st["L_mean"], st["L_sd"], st["R"], K) == expected
@@ -63,10 +63,10 @@ def test_order_quantity_rule():
     assert policy.order_qty(node, 0) == 0                        # IP = s → no order
     node.on_hand = 3000
     assert policy.order_qty(node, 0) == 0
-    node.on_hand, node.in_transit = 1000, 1097                    # IP counts goods in transit (4.10)
+    node.on_hand, node.in_transit = 1000, 1097                    # IP counts goods in transit (3.5)
     assert node.IP == 2097 and policy.order_qty(node, 0) == 1837
     cw = _node(policy, None)
-    cw.on_hand, cw.in_transit = 100, 200                          # IP = 300 (4.11)
+    cw.on_hand, cw.in_transit = 100, 200                          # IP = 300 (3.5)
     assert policy.order_qty(cw, 0) == 112318 - 300
 
 

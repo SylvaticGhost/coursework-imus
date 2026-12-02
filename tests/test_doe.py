@@ -1,4 +1,4 @@
-"""Factorial experiment 2³ of chapter 7 (TEST_PLAN "test_doe").
+"""Factorial experiment 2³ of chapter 6 (TEST_PLAN "test_doe").
 
 Factor levels and the design are checked directly; the statistical processing on synthetic data with
 known effects; the full pipeline on the model with a short horizon and few replications.
@@ -123,6 +123,6 @@ def test_doe_command_writes_the_report_tables(tmp_path):
     for name in ("doe_runs.csv", "doe_7_1_factors.csv", "doe_7_2_calibration.csv", "doe_7_3_matrix.csv",
                  "doe_7_4_anova.csv", "doe_7_5_coefficients.csv", "doe.json"):
         assert (out / name).stat().st_size > 0
-    assert (figs / "fig7_1_interactions.png").exists()
+    assert (figs / "fig6_1_interactions.png").exists()
     lines = (out / "doe_runs.csv").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 + 8 * 2
