@@ -1,4 +1,4 @@
-"""Report tables of chapter 6 (`experiment/verify.py`, TEST_PLAN "test_verify"): every hand case and
+"""Report tables of chapter 5 (`experiment/verify.py`, TEST_PLAN "test_verify"): every hand case and
 every mutation must show "так" (expected = obtained); the invariant table counts every check."""
 
 from dataclasses import replace

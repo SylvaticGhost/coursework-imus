@@ -9,9 +9,9 @@ def round_half_up(x: float) -> int:
 
 
 def proportional_floor(orders: dict[int, int], stock: int) -> dict[int, int]:
-    """Allocation (4.23): x_i = ⌊q_i · min(1, stock / Σq)⌋ (integer arithmetic, exact).
+    """Allocation (3.10): x_i = ⌊q_i · min(1, stock / Σq)⌋ (integer arithmetic, exact).
 
-    Rounding down guarantees (4.12); the remainder (at most N − 1 units) stays at the CW.
+    Rounding down guarantees (3.6); the remainder (at most N − 1 units) stays at the CW.
     """
     total = sum(orders.values())
     if total <= stock:

@@ -1,4 +1,4 @@
-"""Pull policy with static buffers (report (4.24)–(4.25), TEST_PLAN "test_pull").
+"""Pull policy with static buffers (report (3.11)–(3.12), TEST_PLAN "test_pull").
 
 The tests fix f = 1.2. Expected d_max and B come from an
 independent script (own calendar, exact decimal arithmetic, own window sum, no code shared with the
@@ -69,7 +69,7 @@ def test_order_quantity_rule():
     node = _node(policy, ATLANTA)                                      # B = 909
     node.on_hand = 500
     assert policy.order_qty(node, 0) == 909 - 500                      # restore the position to B
-    node.on_hand, node.in_transit = 200, 300                           # IP counts goods in transit (4.10)
+    node.on_hand, node.in_transit = 200, 300                           # IP counts goods in transit (3.5)
     assert policy.order_qty(node, 0) == 409
     node.on_hand = 909
     node.in_transit = 0
@@ -77,7 +77,7 @@ def test_order_quantity_rule():
     node.on_hand = 1500
     assert policy.order_qty(node, 0) == 0                              # IP > B: never negative
     cw = _node(policy, None)
-    cw.on_hand, cw.in_transit = 10_000, 90_000                         # IP = 100 000 (4.11)
+    cw.on_hand, cw.in_transit = 10_000, 90_000                         # IP = 100 000 (3.5)
     assert policy.order_qty(cw, 0) == 139128 - 100_000
 
 

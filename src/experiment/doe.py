@@ -1,16 +1,16 @@
-"""Full factorial experiment 2³ of chapter 7: runs, regression and analysis of variance.
+"""Full factorial experiment 2³ of chapter 6: runs, regression and analysis of variance.
 
 Factors (coded −1 / +1, `DoeParams`): X1 policy (−1 push, +1 pull), X2 spread of the sea transit,
 X3 seasonality amplitude κ. In each of the four (X2, X3) points both policies are calibrated to
-β* by bisection (4.30) on the same input paths (replications 0 … n − 1, common random numbers), and
-the response y = Ī (4.28) at θ* is estimated on n further replications (`DoeParams.rep_offset` …),
+β* by bisection (3.16) on the same input paths (replications 0 … n − 1, common random numbers), and
+the response y = Ī (3.15) at θ* is estimated on n further replications (`DoeParams.rep_offset` …),
 again the same for both policies. Rows are in the standard (Yates) order: x1 changes fastest.
 
-Statistical processing (report section 7.4):
-  Cochran      G = max s²_u / Σ s²_u against G_crit(α; n − 1; N)                      (7.2)
-  regression   y = b0 + Σ b_j x_j + interactions, b_j = Σ_u x_ju ȳ_u / N                (7.1), (7.3)
-  Student      t_j = |b_j| / s_b, s_b = √(s²_y / (N n)), s²_y = Σ s²_u / N             (7.4)
-  Fisher       F = s²_ad / s²_y, s²_ad = n Σ (ȳ_u − ŷ_u)² / (N − d) for the reduced model (7.5)
+Statistical processing (report section 6.4):
+  Cochran      G = max s²_u / Σ s²_u against G_crit(α; n − 1; N)                      (6.2)
+  regression   y = b0 + Σ b_j x_j + interactions, b_j = Σ_u x_ju ȳ_u / N                (6.3), (6.3)
+  Student      t_j = |b_j| / s_b, s_b = √(s²_y / (N n)), s²_y = Σ s²_u / N             (6.4)
+  Fisher       F = s²_ad / s²_y, s²_ad = n Σ (ȳ_u − ŷ_u)² / (N − d) for the reduced model (6.5)
   ANOVA        SS_j = N n b_j², SS_error = (n − 1) Σ s²_u, df_error = N (n − 1)
 The saturated model (all 8 coefficients) has N − d = 0, so adequacy is tested on the reduced model
 only; when every coefficient is significant the Fisher test is not applicable (reported as such).
@@ -58,7 +58,7 @@ class PointRun:
     spread: float                    # natural value of X2, c
     kappa: float                     # natural value of X3, κ
     parameter: str                   # "k" or "f"
-    theta: float                     # θ* of (4.30)
+    theta: float                     # θ* of (3.16)
     status: str
     beta_cal: float                  # β(θ*) on the calibration replications
     n_evals: int                     # evaluations made by the bisection

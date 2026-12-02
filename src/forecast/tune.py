@@ -1,4 +1,4 @@
-"""Choice of the Holt–Winters constants a, b, g (report section 4.4: "minimising the mean squared
+"""Choice of the Holt–Winters constants a, b, g (report section 3.4: "minimising the mean squared
 forecast error"), the `tune-hw` command.
 
 Objective: the mean over series and weeks of (y_t − ŷ_t)², where ŷ_t is the one-step forecast of
@@ -9,7 +9,7 @@ circularity of fitting on sales that depend on the forecast. One set of constant
 node, regions and CW alike; the CW series (regional orders) is not fitted separately.
 
 Search: a log-spaced grid over (a, b, g), then L-BFGS-B from the best grid point inside the bounds.
-Deterministic. The pilot replications and the whole-horizon window (report section 5.5)
+Deterministic. The pilot replications and the whole-horizon window (report section 4.5)
 are used because one year cannot identify g (see `TuneParams`); the optimum may lie on a bound
 (reported in `TuneResult.at_bound`).
 """

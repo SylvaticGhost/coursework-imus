@@ -1,10 +1,10 @@
-"""Push policy: (R, s, S) with Holt–Winters forecast, report section 4.4 ((4.20)–(4.23)).
+"""Push policy: (R, s, S) with Holt–Winters forecast, report section 3.4 ((3.7)–(3.10)).
 
 Every node (the CW and each region) keeps a `HoltWinters` forecaster in `node.state`:
   * a region forecasts its weekly sales (the increment of P_sold over the week);
   * the CW forecasts the weekly sum of the regional *orders* q_i (requested, not shipped).
-The forecast and the levels s, S are updated once a week in the CONTROL phase (Table 3.2, event 7),
-after that day's sales and before the reviews of the same day (Table 4.3 priorities), so the observed
+The forecast and the levels s, S are updated once a week in the CONTROL phase (Table 2.2, event 7),
+after that day's sales and before the reviews of the same day (Table 3.3 priorities), so the observed
 week is days d−6 … d. Reviews (events 4, 6) use the stored s, S. No random numbers are used.
 """
 
@@ -20,7 +20,7 @@ from .base import Policy, proportional_floor, round_half_up
 
 
 def reorder_levels(hw: HoltWinters, L_mean: float, L_sd: float, R: float, k: float) -> tuple[int, int]:
-    """Integer reorder point s and order-up-to level S (4.20)–(4.21).
+    """Integer reorder point s and order-up-to level S (3.7)–(3.8).
 
     s = D̂(L̄ + R) + k·σ_(L+R),  S = s + D̂(R),
     σ_(L+R) = √((L̄ + R)·σ_d² + d̂²·σ_L²),  σ_d = σ_w / √7,  d̂ = D̂(L̄ + R) / (L̄ + R).
@@ -49,7 +49,7 @@ class Push(Policy):
 
     # -- Policy interface -------------------------------------------------------------------
     def init_node(self, node, cfg: Config) -> None:
-        """Initial forecast from the historical means, hence initial s and S (Table 4.2)."""
+        """Initial forecast from the historical means, hence initial s and S (section 3.4)."""
         if node.is_central:
             mu = sum(cfg.demand.mu)
             L_mean, L_sd = Lc_moments(cfg.leadtime)
@@ -83,7 +83,7 @@ class Push(Policy):
             st["sales_mark"] = node.sales
 
     def order_qty(self, node, k: int) -> int:
-        """(4.22): q = S − IP if IP < s, otherwise 0."""
+        """(3.9): q = S − IP if IP < s, otherwise 0."""
         s, S = node.state["s"], node.state["S"]
         q = S - node.IP if node.IP < s else 0
         if not node.is_central:
@@ -91,7 +91,7 @@ class Push(Policy):
         return q
 
     def allocate(self, orders: dict[int, int], cs_on_hand: int, regions) -> dict[int, int]:
-        """Proportional to the orders, rounded down (4.23)."""
+        """Proportional to the orders, rounded down (3.10)."""
         return proportional_floor(orders, cs_on_hand)
 
     # -- internals --------------------------------------------------------------------------

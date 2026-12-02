@@ -44,5 +44,5 @@ class OrderMean(Policy):
         return _round_half_up(self.scale * self._mu[node.index, k])
 
     def allocate(self, orders: dict[int, int], cs_on_hand: int, regions) -> dict[int, int]:
-        """Proportional to the orders with rounding down (the same rule as (4.23))."""
+        """Proportional to the orders with rounding down (the same rule as (3.10))."""
         return proportional_floor(orders, cs_on_hand)

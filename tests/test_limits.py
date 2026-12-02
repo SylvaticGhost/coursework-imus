@@ -1,4 +1,4 @@
-"""Limit cases, monotonicity, common random numbers and Little's law (report chapter 6, TEST_PLAN
+"""Limit cases, monotonicity, common random numbers and Little's law (report chapter 5, TEST_PLAN
 "test_limits"). Full horizon, few replications from the verification streams (`VerifyParams.rep_offset`).
 """
 
@@ -75,7 +75,7 @@ def test_both_policies_consume_the_same_inputs():
 # 5 ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("policy", ["push", "pull"])
 def test_littles_law_for_the_in_transit_stock(policy):
-    """Ī_tr ≈ λ·E[⌈L_c⌉] + Σ λ_i·E[L_r,i] (6.1) within 2 %."""
+    """Ī_tr ≈ λ·E[⌈L_c⌉] + Σ λ_i·E[L_r,i] (section 5.4) within 2 %."""
     runs = _runs(BASE, policy)
     E_ceil = float(np.ceil(sample_Lc(Streams(DEFAULT.random.base_seed, 10 ** 6), DEFAULT.leadtime,
                                      V.n_Lc_samples // 10)).mean())

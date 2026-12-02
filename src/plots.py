@@ -24,7 +24,7 @@ def _slug(name: str) -> str:
 
 
 def plot_input_checks(rows, outdir: Path, bins: int) -> list[Path]:
-    """One histogram per checked input with its theoretical density / pmf (chapter 6)."""
+    """One histogram per checked input with its theoretical density / pmf (chapter 5)."""
     outdir.mkdir(parents=True, exist_ok=True)
     paths = []
     for row in rows:
@@ -60,7 +60,7 @@ def plot_input_checks(rows, outdir: Path, bins: int) -> list[Path]:
     return paths
 
 
-# -- chapter 5: warm-up, calibration, trajectories ------------------------------------------------
+# -- chapter 4: warm-up, calibration, trajectories ------------------------------------------------
 POLICY_LABEL = {"push": "Push (R, s, S)", "pull": "Pull (TOC)"}
 POLICY_COLOR = {"push": HIST_COLOR, "pull": THEORY_COLOR}
 TALL_SIZE = (6.0, 5.4)
@@ -143,7 +143,7 @@ def plot_run(daily: dict[str, dict[str, np.ndarray]], T_w: int, outdir: Path) ->
 
 # -- regenerate every chapter-5 figure from the data files of `python -m src ...` -----------------
 def plot_monotonicity(data, outdir: Path) -> Path:
-    """Figure 6.1: β(θ) and Ī(θ) with 95 % confidence intervals for push (θ = k) and pull (θ = f).
+    """Figure 5.1: β(θ) and Ī(θ) with 95 % confidence intervals for push (θ = k) and pull (θ = f).
 
     `data[policy]` is a list of (θ, Summary of β, Summary of Ī).
     """
@@ -161,11 +161,11 @@ def plot_monotonicity(data, outdir: Path) -> Path:
             if row == 0:
                 ax.set_title(POLICY_LABEL[policy])
             ax.grid(alpha=0.3)
-    return _finish(fig, axes.ravel(), outdir / "fig6_1_monotonicity.png")
+    return _finish(fig, axes.ravel(), outdir / "fig5_1_monotonicity.png")
 
 
 def plot_interactions(runs, analysis, outdir: Path) -> Path:
-    """Figure 7.1: interaction plots X1×X2 and X1×X3 for the response Ī.
+    """Figure 6.1: interaction plots X1×X2 and X1×X3 for the response Ī.
 
     Each point is the mean of Ī over the two levels of the other environment factor (2n observations);
     bars are 95 % confidence intervals from the pooled variance s²_y of the design.
@@ -187,7 +187,7 @@ def plot_interactions(runs, analysis, outdir: Path) -> Path:
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("Ī, тис. од.")
     axes[0].legend(frameon=False)
-    return _finish(fig, axes, outdir / "fig7_1_interactions.png")
+    return _finish(fig, axes, outdir / "fig6_1_interactions.png")
 
 
 def read_columns(path: Path) -> dict[str, np.ndarray]:

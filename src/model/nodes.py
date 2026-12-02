@@ -1,4 +1,4 @@
-"""Warehouses: marking of the Petri-net fragments in Figures 4.1 and 4.2 (no policy logic here).
+"""Warehouses: marking of the Petri-net fragments in Figures 3.1 and 3.2 (no policy logic here).
 
 `on_hand` is P_stock, `in_transit` is the number of markers in unfinished firings of the delayed
 transition (T_ship,i for a region, T_supply for the CW). Counters are lifetime counters (never
@@ -27,11 +27,11 @@ class Warehouse:
 
     @property
     def IP(self) -> int:
-        """Inventory position (4.10): on hand + in transit from the CW."""
+        """Inventory position (3.5): on hand + in transit from the CW."""
         return self.on_hand + self.in_transit
 
     def sell(self, demand: int) -> None:
-        """Daily demand: min(D, on_hand) is sold, the rest is lost (section 4.3)."""
+        """Daily demand: min(D, on_hand) is sold, the rest is lost (section 3.3)."""
         sold = min(demand, self.on_hand)
         self.on_hand -= sold
         self.demand_total += demand
@@ -66,7 +66,7 @@ class CentralWarehouse:
 
     @property
     def IP(self) -> int:
-        """Inventory position (4.11): on hand + in transit from the manufacturers."""
+        """Inventory position (3.5): on hand + in transit from the manufacturers."""
         return self.on_hand + self.in_transit
 
     def order(self, qty: int) -> None:
