@@ -1,4 +1,4 @@
-"""Warehouses: marking of the Petri-net fragments in Figures 3.1 and 4.2 (no policy logic here).
+"""Warehouses: marking of the Petri-net fragments in Figures 3.1 and 3.2 (no policy logic here).
 
 `on_hand` is P_stock, `in_transit` is the number of markers in unfinished firings of the delayed
 transition (T_ship,i for a region, T_supply for the CW). Counters are lifetime counters (never
