@@ -88,67 +88,6 @@ Order for chapter 4: `tune-hw` → `welch` → `calibrate` → `run --trace` →
 also writes the daily state of replication 0 (`outputs/daily_state_<policy>.csv`). A policy that did
 not settle (`welch`) or could not be calibrated gives a non-zero exit code.
 
-`make` is not installed on Windows by default; run the commands from the `Makefile` directly, or
-override the interpreter: `make PY=.venv/python.exe test`.
-
-## Repository layout
-
-```
-├── README.md                    # installation, usage, formula → function map
-├── AGENTS.md                    # instructions for coding agents (CLAUDE.md points here)
-├── Makefile                     # make run / test / welch / experiment / figures
-├── pyproject.toml
-├── src/                         # the package, imported as `src`
-│   ├── config.py                # dataclasses with Table 3.1 and sections 3.4–3.5 parameters
-│   ├── scenarios.py             # factor levels X2, X3 → modified copy of config (spread_tri, scenario)
-│   ├── rng.py                   # separate random stream per input process (CRN)
-│   ├── inputs/
-│   │   ├── calendar.py          # day → month, s_m(k), scaling κ (3.2)
-│   │   ├── demand.py            # NB via Gamma–Poisson (3.3)
-│   │   ├── leadtime.py          # U, inverse Tri, customs mixture, L_c, L_r (3.4), Table 3.1
-│   │   ├── paths.py             # InputPaths: all inputs drawn before the run (CRN)
-│   │   └── check.py             # sample check vs theory (tests, `check-inputs`)
-│   ├── forecast/
-│   │   ├── holt_winters.py      # (Д2.1)–(Д2.5): level, trend, season, MAD
-│   │   └── tune.py              # choice of a, b, g (minimum one-step MSE on pilot replications)
-│   ├── policies/
-│   │   ├── base.py              # abstract Policy
-│   │   ├── order_mean.py        # temporary "order the mean" policy (test fixture)
-│   │   ├── push.py              # s, S (3.7)–(3.9), proportional allocation (3.10)
-│   │   └── pull.py              # static buffer B (3.11), q (3.12), allocation (3.13)
-│   ├── model/
-│   │   ├── phases.py            # intra-day phase offsets: ARRIVAL=0.0 … RECORD=0.9
-│   │   ├── nodes.py             # Warehouse, CentralWarehouse: on_hand, in_transit, IP
-│   │   ├── processes.py         # SimPy processes: demand, control, order, allocate, record, arrivals
-│   │   ├── network.py           # build_network(env, cfg, policy, paths), initial state
-│   │   └── invariants.py        # balance checks (Д2.6)–(Д2.7)
-│   ├── stats/
-│   │   ├── collector.py         # counters and integrals, reset at T_w
-│   │   ├── metrics.py           # β, β_i, Ī, Ī_tr (3.14)–(3.15), section 3.6 → Result
-│   │   └── recorder.py          # CSV daily_state / orders (off in mass runs)
-│   ├── run.py                   # simulate(...) -> Network, run_replication(...) -> Result
-│   ├── experiment/
-│   │   ├── policies.py          # registry push / pull, θ = k / f, `with_theta`, `make_policy`
-│   │   ├── replications.py      # n replications, multiprocessing, confidence intervals
-│   │   ├── calibrate.py         # bisection on k or f for β* = 0.95 (3.16), saved calibrations
-│   │   ├── doe.py               # 2³ design, runs with re-calibration, Cochran/Student/Fisher, ANOVA (chapter 6)
-│   │   └── welch.py             # pilot runs, moving average, warm-up length (section 4.5)
-│   ├── plots.py                 # figures for chapters 4–6 as PNG (Ukrainian), `python -m src.plots`
-│   └── cli.py                   # python -m src check-inputs|tune-hw|welch|calibrate|run|verify|doe
-├── tests/                       # = chapter 5 of the report
-│   ├── TEST_PLAN.md             # verification plan: every check, tolerance, test, status
-│   ├── test_generators.py       # means, σ, K-S for the distributions
-│   ├── test_deterministic.py    # constant demand and delivery → hand-computed trajectory
-│   ├── test_invariants.py       # marker balance on random runs
-│   ├── test_allocation.py       # CW shortage for (3.10) and (3.13)
-│   └── test_limits.py           # limits: huge buffer → β→1, zero buffer → β→0
-├── docs/                        # chapter 4 material for the report (Ukrainian): table Д3.1, Mermaid diagrams 4.1–4.2
-├── outputs/                     # CSV and results (git-ignored)
-└── figures/                     # finished figures for the report
-```
-
-Files appear as the corresponding step of the plan is implemented (see *Status*).
-
 ## Intra-day order of events
 
 All events of one day run in a fixed order, so a run is fully determined by its seeds
@@ -209,26 +148,7 @@ Filled in as each formula is implemented (⬜ planned, ✅ done). Keep this tabl
 | section 1.2 | warm-up length by Welch's procedure | `experiment/welch.py` | `welch`, `moving_average`, `settling_day`, `recommended_warmup`; `WelchParams` in `config.py` | ✅ |
 | — | command line | `cli.py` | `tune-hw`, `welch`, `calibrate`, `run` (`check-inputs`) | ✅ |
 | — | chapter 4 figures (Ukrainian) | `plots.py` | `plot_welch`, `plot_calibration`, `plot_run`, `make_figures` | ✅ |
-
-## Reproducibility
-
-* Generator: NumPy `PCG64`; every input process (demand of each region, each lead-time stage) has
-  its own independent stream spawned from one seed (`rng.py`).
-* **Common random numbers:** within a replication both policies see the same demand and delivery
-  trajectories, so differences are due to the policy only.
-* Mass runs do not write per-day CSV (`recorder.py` is opt-in); results go to `outputs/`.
-
 ## Status
-
-Implementation order (matches the weekly plan):
-
-1. [x] `config` → `rng` → `inputs/*` + `test_generators` (+ `check-inputs` command)
-2. [x] `model/` + `stats/` with a temporary "order the mean" policy → `test_invariants`
-3. [x] `forecast` + `push`, then `pull`
-4. [x] `cli`, `welch`, `recorder` (+ `replications`, plots)
-5. [x] chapter 5: `experiment/cases.py`, `experiment/verify.py`, command `verify`, `tests/test_limits.py`,
-   `tests/test_verify.py`; invariant-check counters in `Network`
-6. [x] chapter 6: `scenarios.py`, `experiment/doe.py`, command `doe`, figure 6.1, `tests/test_doe.py`
 
 Done so far: `config.py` (parameters), the `Policy` interface (`policies/base.py`), project scaffold,
 step 1: `rng.py`, `inputs/` (calendar, demand, leadtime, paths, check), `tests/test_generators.py`,
@@ -320,8 +240,3 @@ pull get identical inputs even though they order at different times. The indexin
 days, `Lc[j]` for the CW review on day `j·R_c`, `R_c` from `Config.R_c`) is fixed in the docstring of
 `inputs/paths.py` for step 2.
 
-## Language
-
-Code, identifiers, comments, docstrings, commit messages and project documentation are in
-**English**. Anything that goes into the coursework report (figure titles and axis labels, generated
-tables, explanatory text for the report) is in **Ukrainian**.
